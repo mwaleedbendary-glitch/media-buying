@@ -21,7 +21,8 @@ const ERR={not_granted:'لازم توافق إن الأداة تستخدم Claud
 
 const S={brands:[],snaps:[],comps:[],tasks:[],camps:[],brandId:null,tab:'dash',sub:'core',tsub:'adcopy',snapId:null,
  editSnap:null,editComp:null,editCamp:null,mode:'',busy:null,stream:'',err:'',notice:'',loaded:false,nodb:false,slow:false,
- cmpBase:null,metric:'d.followers',pending:false,forceRender:false,confirm:null,hasSample:true,canImg:false,inp:{},shotBusy:false};
+ cmpBase:null,metric:'d.followers',pending:false,forceRender:false,confirm:null,hasSample:true,canImg:false,inp:{},shotBusy:false,local:false};
+let LOCAL=null;
 let db=null,sample=null,downloads=null,unsubs=[];
 
 const curBrand=()=>S.brands.find(b=>b.id===S.brandId)||null;

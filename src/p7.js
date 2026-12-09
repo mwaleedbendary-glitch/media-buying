@@ -49,7 +49,7 @@ async function readShots(files){
 
 /* ---------- files ---------- */
 async function saveFile(name,data){
-  if(!downloads){S.err='التحميل مش متاح في العرض ده.';return go()}
+  if(!downloads){if(S.local){dlFallback(name,data);return}S.err='التحميل مش متاح في العرض ده.';return go()}
   try{await downloads.save({filename:name,data});S.notice=''}catch(e){if(!e||e.code!=='declined'){S.err='معرفتش أحفظ الملف.';go()}}
 }
 const cleanName=n=>(n||'brand').replace(/[^\w؀-ۿ -]/g,'').trim()||'brand';
@@ -108,6 +108,7 @@ document.addEventListener('click',e=>{
    case'stop':if(S.busy&&S.busy.ctl)S.busy.ctl.abort();break;
    case'exportjson':exportJson();break;case'reportdl':reportDownload();break;
    case'import':{const f=$('#impFile');if(f)f.click();break}
+   case'reseed':if(LOCAL){for(const k of [...LOCAL.store.keys()])if(k.startsWith('brands/demo-cafe'))LOCAL.store.delete(k);seedDemo(LOCAL);S.notice='اتحمّل البراند المثال.';S.tab='dash';selectBrand('demo-cafe');go()}break;
   }
 });
 document.addEventListener('change',e=>{
@@ -125,12 +126,17 @@ document.addEventListener('change',e=>{
 async function init(){
   const st=document.createElement('style');st.textContent=RCSS;document.head.appendChild(st);
   render();const c=window.claude;
-  if(!c||!c.use){S.nodb=true;return render()}
   const timer=setTimeout(()=>{if(!S.loaded){S.slow=true;render()}},10000);
-  try{db=await c.use('db');sample=await c.use('sample');downloads=await c.use('downloads')}catch(e){}
-  clearTimeout(timer);S.hasSample=!!sample;
+  try{if(c&&c.use){db=await c.use('db');sample=await c.use('sample');downloads=await c.use('downloads')}}catch(e){}
+  clearTimeout(timer);
+  if(!db){
+    S.local=true;sample=null;downloads=null;LOCAL=makeLocalDb();db=LOCAL.db;
+    let seeded=false;try{seeded=!!localStorage.getItem(LSEED)}catch(e){}
+    if(!seeded&&!LOCAL.store.size)seedDemo(LOCAL);
+    S.tab='guide';
+  }
+  S.hasSample=!!sample;
   if(sample){try{const l=await sample.limits();S.canImg=!!(l&&l.images)}catch(e){}}
-  if(!db){S.nodb=true;return render()}
   db.collection('brands').onSnapshot(q=>{
     if(q.metadata.fromCache&&q.empty&&!S.loaded)return;
     S.loaded=true;S.slow=false;

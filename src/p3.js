@@ -2,12 +2,12 @@
 /* ---------- chrome ---------- */
 function viewTop(){
   const opts=S.brands.map(x=>`<option value="${esc(x.id)}" ${x.id===S.brandId?'selected':''}>${esc(x.name||'بدون اسم')}</option>`).join('');
-  return `<div class="top"><div><h1>مكتب تحليل البراند</h1><p class="muted small">ملف مستقل لكل براند، وقياس كل فترة مقارنة بالفترات اللي قبلها.</p></div>
+  return `<div class="top"><div><h1>مكتب تحليل البراند</h1><p class="muted small">ملف مستقل لكل براند، وقياس كل فترة مقارنة بالفترات اللي قبلها. ${S.local?'<span class="pill info">وضع تجربة محلي</span>':''}</p></div>
   <div class="brandpick">${S.brands.length?`<select id="brandSel" data-sel="brand" style="width:auto;min-width:170px" aria-label="اختار البراند">${opts}</select>`:''}
   <button class="btn primary" data-act="newbrand">+ براند جديد</button><button class="btn" data-act="import">استيراد</button>
   <input id="impFile" type="file" accept=".json,application/json">${curBrand()?`<button class="btn" data-act="exportjson">تصدير الملف</button>`:''}</div></div>`;
 }
-const TABS=[['dash','لوحة القيادة'],['analysis','التحليل'],['comps','المنافسين'],['snaps','الفترات'],['camps','الحملات'],['plan','خطة العمل'],['tools','أدوات'],['strat','الاستراتيجية'],['compare','المقارنة'],['report','التقرير'],['profile','ملف البراند']];
+const TABS=[['guide','شرح الأداة'],['dash','لوحة القيادة'],['analysis','التحليل'],['comps','المنافسين'],['snaps','الفترات'],['camps','الحملات'],['plan','خطة العمل'],['tools','أدوات'],['strat','الاستراتيجية'],['compare','المقارنة'],['report','التقرير'],['profile','ملف البراند']];
 function viewTabs(){return `<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${S.tab===k}" data-act="tab" data-id="${k}">${l}</button>`).join('')}</div>`}
 function banner(){
   let h='';
