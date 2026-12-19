@@ -165,7 +165,7 @@ document.addEventListener('click',e=>{
    case'newbrand':S.mode='new';S.err='';S.notice='';go();break;case'cancelnew':S.mode='';clr('b_');go();break;
    case'savebrand':saveBrand();break;case'delbrand':delBrand();break;
    case'saveplan':savePlan();break;case'resetplan':resetPlan();break;
-   case'addentry':addEntry();break;case'addprod':addProd();break;case'delprod':delProd(id);break;case'addmetric':addMetric();break;case'delmetric':delMetric(id);break;case'genperf':genPerf();break;case'delentry':delDoc('brands/'+S.brandId+'/entries/'+id,'ent:'+id);break;
+   case'addentry':addEntry();break;case'addprod':addProd();break;case'delprod':delProd(id);break;case'addmetric':addMetric();break;case'delmetric':delMetric(id);break;case'genperf':genPerf();break;case'aigen':aiGen(id);break;case'delentry':delDoc('brands/'+S.brandId+'/entries/'+id,'ent:'+id);break;
    case'compadd':addComp();break;case'compdel':delDoc('brands/'+S.brandId+'/competitors/'+id,'cmp:'+id);break;
    case'gen':gen(id);break;case'compfind':findComps();break;
    case'stop':if(S.busy&&S.busy.ctl)S.busy.ctl.abort();break;

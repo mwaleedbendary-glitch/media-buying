@@ -93,7 +93,7 @@ function viewGuide(){
 }
 
 /* ---------- chrome ---------- */
-const TABS=[['dash','لوحة القيادة'],['forecast','التوقعات'],['test','التيست'],['scale','الاسكيل'],['entries','النتايج الفعلية'],['analysis','التحليل'],['profile','ملف البراند'],['guide','شرح']];
+const TABS=[['dash','لوحة القيادة'],['forecast','التوقعات'],['test','التيست'],['scale','الاسكيل'],['plan','مساعد الحملات'],['entries','النتايج الفعلية'],['analysis','التحليل'],['profile','ملف البراند'],['guide','شرح']];
 function viewTop(){
   const opts=S.brands.map(x=>`<option value="${esc(x.id)}" ${x.id===S.brandId?'selected':''}>${esc(x.name||'بدون اسم')}</option>`).join('');
   return `<div class="top"><div><h1>مكتب تحليل البراند</h1><p class="muted small">توقع، تيست، اسكيل، ومتابعة. ${S.local?'<span class="pill info">وضع تجربة محلي</span>':''}</p></div>
@@ -116,7 +116,7 @@ function render(){
   let h=viewTop()+banner();
   if(S.mode==='new')h+=viewProfile();
   else if(!S.brands.length&&S.tab!=='guide')h+='<div class="card empty"><h2>ابدأ بأول براند</h2><p class="muted">كل براند في ملف لوحده.</p><button class="btn primary" data-act="newbrand">+ إنشاء براند</button></div>';
-  else{h+=viewTabs();const V={dash:viewDash,forecast:viewForecast,test:viewTest,scale:viewScale,entries:viewEntries,analysis:viewAnalysis,profile:viewProfile,guide:viewGuide};h+=(V[S.tab]||viewDash)()}
+  else{h+=viewTabs();const V={dash:viewDash,forecast:viewForecast,test:viewTest,scale:viewScale,plan:viewAI,entries:viewEntries,analysis:viewAnalysis,profile:viewProfile,guide:viewGuide};h+=(V[S.tab]||viewDash)()}
   h+='<footer>البيانات محفوظة في الأداة نفسها. لاستخدامها من حساب Claude تاني: "تصدير" ثم "استيراد".</footer>';
   app.innerHTML=h;window.scrollTo(0,y);
 }
