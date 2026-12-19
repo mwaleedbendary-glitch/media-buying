@@ -21,9 +21,13 @@ const FCP_DEF=[3.5,1.2,2,10];
 const FCP={'مطاعم وكافيهات':[2.5,1.6,3,12],'موضة وملابس':[4,1.3,1.8,8],'تجميل وعناية':[4,1.2,1.8,9],'عقارات':[5,.9,.3,4],'تعليم وكورسات':[3.5,1.1,1,8],'صحة وعيادات':[4,1,1,10],'تجارة إلكترونية':[4,1.1,1.5,8],'خدمات B2B':[8,.6,.5,5],'سياحة وسفر':[4.5,1,.8,6],'تكنولوجيا وSaaS':[7,.7,.8,6],'سيارات':[5,.8,.2,3],'أغذية ومشروبات':[3,1.3,2.2,10],'لياقة وجيم':[3.5,1.2,1.5,9]};
 const FCPL=[['meta','ميتا (فيسبوك / إنستجرام)',1,1,1],['tiktok','تيك توك',.6,.8,.6],['youtube','يوتيوب',.8,.5,.7],['linkedin','لينكدإن',6,.5,.8]];
 const PLNAME={meta:'ميتا',tiktok:'تيك توك',youtube:'يوتيوب',linkedin:'لينكدإن',google:'جوجل',snapchat:'سناب',other:'تانية'};
+const CURRENCIES=[['جنيه','جنيه مصري (EGP)'],['دولار','دولار أمريكي (USD)'],['ريال','ريال سعودي (SAR)'],['درهم','درهم إماراتي (AED)'],['دينار','دينار كويتي / أردني'],['يورو','يورو (EUR)']];
+const OBJ={sales:{cn:'طلب',cnp:'طلبات',cost:'تكلفة الطلب',lab:'مبيعات / طلبات'},leads:{cn:'ليد',cnp:'ليدز',cost:'تكلفة الليد',lab:'ليدز (عملاء محتملين)'},messages:{cn:'رسالة',cnp:'رسائل',cost:'تكلفة الرسالة',lab:'رسائل / محادثات'}};
+const convOf=(a,obj)=>obj==='leads'?a.leads:obj==='messages'?a.msgs:a.sales;
+const BASEF=[['spend','الصرف'],['impressions','الظهور'],['clicks','النقرات'],['leads','الليدز'],['messages','الرسائل'],['sales','الطلبات'],['revenue','الإيراد']];
 const FCSC=[['متحفظ',1.25,.8,.8,'warn'],['أساسي',1,1,1,'info'],['متفائل',.85,1.2,1.2,'good']];
 
-const S={brands:[],entries:[],comps:[],brandId:null,tab:'dash',mode:'',busy:null,err:'',notice:'',loaded:false,nodb:false,slow:false,pending:false,forceRender:false,confirm:null,hasSample:true,inp:{},local:false};
+const S={brands:[],entries:[],comps:[],brandId:null,tab:'dash',mode:'',busy:null,err:'',notice:'',loaded:false,nodb:false,slow:false,pending:false,forceRender:false,confirm:null,hasSample:true,inp:{},local:false,range:'7',cmp:true,grp:'name',msel:'spend'};
 let LOCAL=null,db=null,sample=null,downloads=null,unsubs=[];
 const curBrand=()=>S.brands.find(b=>b.id===S.brandId)||null;
 const cur=()=>(curBrand()||{}).currency||'جنيه';

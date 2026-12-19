@@ -121,6 +121,18 @@ footer{font-size:.8rem;color:var(--muted)}
 .vs{display:grid;grid-template-columns:1fr auto;gap:2px 10px}
 .prio{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.prio:last-child{border:0}
 .prio i{font-style:normal;font-weight:700;color:var(--accent);min-width:1.4em}
+.hb{display:grid;grid-template-columns:minmax(70px,30%) 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:.9rem}
+.hb .meter{height:10px}
+.scs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.sc{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:4px;min-width:0}
+.sc-v{font-family:var(--f-head);font-size:1.45rem;font-variant-numeric:tabular-nums;line-height:1.25}
+.sc-f{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.delta{font-size:.8rem;font-weight:600}.delta.good{color:var(--good)}.delta.bad{color:var(--bad)}.delta.n{color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.cols2>.card{margin:0;min-width:0}
+.insight{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.insight:last-child{border:0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.filters select{width:auto;min-width:120px}
 </style>
 <div id="app" class="wrap" dir="rtl" lang="ar"></div>
 <script>
@@ -145,9 +157,13 @@ const FCP_DEF=[3.5,1.2,2,10];
 const FCP={'مطاعم وكافيهات':[2.5,1.6,3,12],'موضة وملابس':[4,1.3,1.8,8],'تجميل وعناية':[4,1.2,1.8,9],'عقارات':[5,.9,.3,4],'تعليم وكورسات':[3.5,1.1,1,8],'صحة وعيادات':[4,1,1,10],'تجارة إلكترونية':[4,1.1,1.5,8],'خدمات B2B':[8,.6,.5,5],'سياحة وسفر':[4.5,1,.8,6],'تكنولوجيا وSaaS':[7,.7,.8,6],'سيارات':[5,.8,.2,3],'أغذية ومشروبات':[3,1.3,2.2,10],'لياقة وجيم':[3.5,1.2,1.5,9]};
 const FCPL=[['meta','ميتا (فيسبوك / إنستجرام)',1,1,1],['tiktok','تيك توك',.6,.8,.6],['youtube','يوتيوب',.8,.5,.7],['linkedin','لينكدإن',6,.5,.8]];
 const PLNAME={meta:'ميتا',tiktok:'تيك توك',youtube:'يوتيوب',linkedin:'لينكدإن',google:'جوجل',snapchat:'سناب',other:'تانية'};
+const CURRENCIES=[['جنيه','جنيه مصري (EGP)'],['دولار','دولار أمريكي (USD)'],['ريال','ريال سعودي (SAR)'],['درهم','درهم إماراتي (AED)'],['دينار','دينار كويتي / أردني'],['يورو','يورو (EUR)']];
+const OBJ={sales:{cn:'طلب',cnp:'طلبات',cost:'تكلفة الطلب',lab:'مبيعات / طلبات'},leads:{cn:'ليد',cnp:'ليدز',cost:'تكلفة الليد',lab:'ليدز (عملاء محتملين)'},messages:{cn:'رسالة',cnp:'رسائل',cost:'تكلفة الرسالة',lab:'رسائل / محادثات'}};
+const convOf=(a,obj)=>obj==='leads'?a.leads:obj==='messages'?a.msgs:a.sales;
+const BASEF=[['spend','الصرف'],['impressions','الظهور'],['clicks','النقرات'],['leads','الليدز'],['messages','الرسائل'],['sales','الطلبات'],['revenue','الإيراد']];
 const FCSC=[['متحفظ',1.25,.8,.8,'warn'],['أساسي',1,1,1,'info'],['متفائل',.85,1.2,1.2,'good']];
 
-const S={brands:[],entries:[],comps:[],brandId:null,tab:'dash',mode:'',busy:null,err:'',notice:'',loaded:false,nodb:false,slow:false,pending:false,forceRender:false,confirm:null,hasSample:true,inp:{},local:false};
+const S={brands:[],entries:[],comps:[],brandId:null,tab:'dash',mode:'',busy:null,err:'',notice:'',loaded:false,nodb:false,slow:false,pending:false,forceRender:false,confirm:null,hasSample:true,inp:{},local:false,range:'7',cmp:true,grp:'name',msel:'spend'};
 let LOCAL=null,db=null,sample=null,downloads=null,unsubs=[];
 const curBrand=()=>S.brands.find(b=>b.id===S.brandId)||null;
 const cur=()=>(curBrand()||{}).currency||'جنيه';
@@ -185,8 +201,38 @@ function lineChart(pts,label){
 }
 const go=()=>{S.forceRender=true;render()};
 
+/* ---------- analytics charts ---------- */
+const COL=['var(--accent)','var(--warn)','var(--info)','var(--good)','var(--bad)'];
+function spark(v,col){
+  v=v.map(x=>x==null?null:+x);const f=v.filter(x=>x!=null);if(f.length<2)return '<span></span>';
+  const w=96,h=28,mn=Math.min(...f),mx=Math.max(...f),rg=mx-mn||1;
+  const pts=v.map((y,i)=>y==null?null:[1+i*(w-2)/(v.length-1),h-3-(y-mn)/rg*(h-6)]).filter(Boolean);
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline fill="none" stroke="${col||'var(--accent)'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/></svg>`;
+}
+function multiLine(labels,series,fmt){
+  fmt=fmt||(x=>cmpn(Math.round(x*100)/100));
+  const all=series.flatMap(s=>s.vals).filter(x=>x!=null);
+  if(labels.length<2||all.length<2)return '<p class="muted small">محتاج بيانات يومين على الأقل عشان الرسم يظهر.</p>';
+  const W=640,H=230,L=56,R=12,T=10,B=26,mn=Math.min(0,...all),mx=Math.max(...all),rg=(mx-mn)||1,n=labels.length;
+  const X=i=>L+i*(W-L-R)/(n-1),Y=v=>T+(H-T-B)*(1-(v-mn)/rg);
+  let g='';for(let i=0;i<=4;i++){const v=mn+rg*i/4,y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(v)}</text>`}
+  const step=Math.max(1,Math.ceil(n/7));let xl='';for(let i=0;i<n;i+=step)xl+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(labels[i])}</text>`;
+  const lines=series.map((s,k)=>{const c=s.color||COL[k%5],pts=[];s.vals.forEach((v,i)=>{if(v!=null)pts.push([X(i),Y(v)])});
+    return (pts.length>1?`<polyline fill="none" stroke="${c}" stroke-width="${s.dash?1.6:2.4}" ${s.dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`:'')+(s.dash?'':pts.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${c}"/>`).join(''))}).join('');
+  const leg=`<div class="legend">${series.map((s,k)=>`<span><i style="background:${s.color||COL[k%5]}"></i>${esc(s.name)}</span>`).join('')}</div>`;
+  return `${leg}<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="رسم بياني">${g}${xl}${lines}</svg>`;
+}
+function hbars(items,fmt){
+  const mx=Math.max(...items.map(i=>Math.abs(i.v||0)),1e-9);
+  return items.map(i=>`<div class="hb"><span title="${esc(i.label)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.label)}</span><div class="meter"><i style="width:${Math.max(2,Math.abs(i.v||0)/mx*100)}%;${i.color?`background:${i.color}`:''}"></i></div><b class="num">${fmt?fmt(i.v):nf(i.v)}</b></div>`).join('');
+}
+function funnelChart(steps){
+  const mx=steps[0].v||1;
+  return steps.map((s,i)=>`<div class="hb" style="grid-template-columns:minmax(70px,24%) 1fr auto"><span>${esc(s.l)}</span><div class="meter" style="height:16px"><i style="width:${Math.max(2,s.v/mx*100)}%"></i></div><b class="num">${cmpn(Math.round(s.v))}${i?` <span class="muted small">(${nf(r2(steps[i-1].v?s.v/steps[i-1].v*100:0))}%)</span>`:''}</b></div>`).join('');
+}
+
 /* ---------- model: forecast from zero ---------- */
-const agg=rows=>{const s=k=>rows.reduce((a,e)=>a+(num(e[k])||0),0);return {spend:s('spend'),imp:s('impressions'),clk:s('clicks'),leads:s('leads'),sales:s('sales'),rev:s('revenue'),n:rows.length}};
+const agg=rows=>{const s=k=>rows.reduce((a,e)=>a+(num(e[k])||0),0);return {spend:s('spend'),imp:s('impressions'),clk:s('clicks'),leads:s('leads'),msgs:s('messages'),sales:s('sales'),rev:s('revenue'),n:rows.length}};
 const PL=()=>(curBrand()||{}).plan||{};
 const pvn=k=>{const t=num(S.inp['p_'+k]);return t!=null?t:num(PL()[k])};
 const pvs=(k,d)=>{const t=S.inp['p_'+k];if(t!==undefined&&t!=='')return t;const v=PL()[k];return v!=null&&v!==''?v:d};
@@ -194,45 +240,67 @@ function model(){
   const b=curBrand()||{};
   const ind=pvs('ind',INDUSTRIES.includes(b.industry)?b.industry:'عام'),plat=pvs('plat','meta'),obj=pvs('obj','sales'),src=pvs('src','plan');
   const fx=pvn('fx')??(/دولار|usd/i.test(cur())?1:null);
-  const A=agg(S.entries),cv=obj==='leads'?A.leads:A.sales;
+  const A=agg(S.entries),cv=convOf(A,obj);
   const H=(src==='hist'&&A.spend>0&&A.imp>0&&A.clk>0)?{cpm:A.spend/A.imp*1000,ctr:A.clk/A.imp*100,cvr:cv?cv/A.clk*100:null,aov:A.sales&&A.rev?A.rev/A.sales:null,close:A.leads&&A.sales?A.sales/A.leads*100:null}:{};
   const P=FCP[ind]||FCP_DEF,pm=FCPL.find(x=>x[0]===plat)||FCPL[0];
-  const pre={cpm:fx?P[0]*pm[2]*fx:null,ctr:P[1]*pm[3],cvr:(obj==='leads'?P[3]:P[2])*pm[4],close:20};
-  const pick=k=>{const t=pvn(k);if(t!=null)return [t,'أدخلته'];if(H[k]!=null)return [r2(H[k]),'من نتايجك'];if(pre[k]!=null)return [r2(pre[k]),'افتراض المجال'];return [null,'']};
-  const f={};['cpm','ctr','cvr','close','aov'].forEach(k=>f[k]=pick(k));
+  const pre={cpm:fx?P[0]*pm[2]*fx:null,ctr:P[1]*pm[3],cvr:(obj!=='sales'?P[3]:P[2])*pm[4],close:20};
+  const prods=ARR(b.products).filter(p=>num(p.price)>0),ptot=prods.reduce((a,p)=>a+(num(p.share)||1),0),pAov=prods.length?prods.reduce((a,p)=>a+num(p.price)*(num(p.share)||1),0)/ptot:null;
+  const pick=k=>{const t=pvn(k);if(t!=null)return [t,'أدخلته'];if(H[k]!=null)return [r2(H[k]),'من نتايجك'];if(k==='aov'&&pAov!=null)return [r2(pAov),'من المنتجات'];if(pre[k]!=null)return [r2(pre[k]),'افتراض المجال'];return [null,'']};
+  const f={};['cpm','ctr','cvr','close','aov','lv'].forEach(k=>f[k]=pick(k));
   const margin=pvn('margin')??40;
-  const m={ind,plat,obj,src,fx,f,margin,A,sc:[]};
-  const uv=obj==='sales'?f.aov[0]:(f.aov[0]&&f.close[0]?f.aov[0]*f.close[0]/100:null);
+  const m={ind,plat,obj,src,fx,f,margin,A,prods,sc:[]};
+  const uv=obj==='sales'?f.aov[0]:(f.lv[0]||(f.aov[0]&&f.close[0]?f.aov[0]*f.close[0]/100:null));
   m.uv=uv;m.beCost=uv?uv*margin/100:null;m.beRoas=margin?100/margin:null;
   const [cpm,ctr,cvr]=[f.cpm[0],f.ctr[0],f.cvr[0]];
   if(cpm&&ctr&&cvr)m.sc=FCSC.map(([l,a,b2,c,cls])=>{const s={l,cls,cpm:cpm*a,ctr:ctr*b2,cvr:cvr*c};s.cpc=s.cpm/(10*s.ctr);s.cost=s.cpc/(s.cvr/100);s.roas=uv?uv/s.cost:null;return s});
   m.base=m.sc[1]||null;
   return m;
 }
-const cvName=m=>m.obj==='leads'?'ليد':'طلب';
-const costName=m=>m.obj==='leads'?'CPL':'CPA';
+const cvName=m=>OBJ[m.obj].cn;
+const costName=m=>OBJ[m.obj].cost;
+function budgetDaily(){const b=pvn('budget');if(b==null)return null;return pvs('bper','month')==='month'?b/30:b}
+const isUsd=()=>/دولار|usd/i.test(cur());
+function curSel(id){const c=cur(),o=CURRENCIES.slice();if(!o.some(x=>x[0]===c))o.push([c,c]);return sel(id,'العملة',o,c)}
 function modelInputs(m){
   const F=m.f,o=(k,l,h)=>fld('p_'+k,l,F[k][0],{type:'number',hint:F[k][1]||h});
-  return `<div class="grid kp">${sel('p_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('p_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('p_obj','هدف الحملة',[['sales','مبيعات / طلبات'],['leads','ليدز / رسائل']],m.obj)}${sel('p_src','مصدر التوقع',[['plan','توقع من الصفر (متوسطات المجال)'],['hist','من نتايجي الفعلية']],m.src)}${/دولار|usd/i.test(cur())?'':fld('p_fx',`سعر الدولار (${cur()})`,m.fx,{type:'number',hint:'لتحويل متوسطات المجال'})}</div>
-  <div class="grid kp">${o('aov','متوسط قيمة الطلب')}${fld('p_margin','هامش الربح %',m.margin,{type:'number'})}${m.obj==='leads'?o('close','ليد ← بيع %'):''}${o('cpm','CPM (1000 ظهور)')}${o('ctr','CTR %')}${o('cvr',m.obj==='leads'?'نقرة ← ليد %':'نقرة ← طلب %')}</div>`;
+  const d=budgetDaily(),per=pvs('bper','month'),sales=m.obj==='sales',cn=OBJ[m.obj].cn;
+  return `<div class="grid kp">${sel('p_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('p_obj','هدف الحملة',Object.entries(OBJ).map(([k,v])=>[k,v.lab]),m.obj)}${curSel('b_cur')}${sales?o('aov','سعر البيع / متوسط قيمة الطلب (اختياري)',m.prods.length?'':'لو لسه معرفتش سيبه فاضي'):o('lv',`قيمة الـ${cn} عندك (اختياري)`,'لو عارف الليد بيجيب كام')}${fld('p_margin','هامش الربح % (كام % من الإيراد ربح قبل الإعلان)',m.margin,{type:'number'})}</div>
+  <div class="grid kp">${fld('p_budget',`الميزانية (${cur()})`,d!=null?Math.round(per==='month'?d*30:d):null,{type:'number',hint:'اكتب اللي ناوي تصرفه'})}${sel('p_bper','الميزانية دي',[['month','شهرية'],['day','يومية']],per)}${isUsd()?'':fld('p_fx',`كام ${cur()} = 1 دولار؟`,m.fx,{type:'number',hint:'مطلوب لتحويل متوسطات المجال'})}</div>
+  <details><summary>إعدادات متقدمة (المنصة وأرقام الإعلان) — اختياري</summary><div class="grid kp">${sel('p_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('p_src','مصدر التوقع',[['plan','متوسطات المجال'],['hist','من نتايجي الفعلية']],m.src)}${o('cpm','تكلفة 1000 ظهور (CPM)')}${o('ctr','نسبة النقر (CTR) %')}${o('cvr',`من كل 100 نقرة كام ${cn} %`)}${sales?'':o('aov','متوسط قيمة الطلب لو الليد بيشتري')}${sales?'':o('close','من كل 100 '+cn+' كام بيشتري %')}</div></details>`;
+}
+function productsCard(m){
+  const b=curBrand(),P=ARR(b.products);
+  return `<div class="card"><h3>المنتجات في الحملة (اختياري)</h3><p class="muted small">لو بتشتغل على أكتر من منتج: ضيف كل منتج بسعره ونسبة مبيعاته المتوقعة، وهيتحسب متوسط قيمة الطلب منهم. وتقدر تسجّل نتايج كل منتج لوحده.</p>
+   ${P.length?`<div class="tablewrap"><table><tr><th>المنتج</th><th>السعر</th><th>نسبة من المبيعات %</th><th></th></tr>${P.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${money(num(p.price))}</td><td class="num">${nf(num(p.share)||0)}</td><td><button class="btn sm danger" data-act="delprod" data-id="${esc(p.id)}">حذف</button></td></tr>`).join('')}</table></div>${m.f.aov[1]==='من المنتجات'?`<p class="small">متوسط قيمة الطلب من المنتجات: <b>${money(m.f.aov[0])} ${esc(cur())}</b></p>`:''}`:''}
+   <div class="grid kp">${fld('pr_name','اسم المنتج',null)}${fld('pr_price',`السعر (${cur()})`,null,{type:'number'})}${fld('pr_share','نسبة من المبيعات %',null,{type:'number',hint:'اختياري'})}</div><div class="row"><button class="btn" data-act="addprod">+ ضيف منتج</button></div></div>`;
+}
+function summaryCard(m,daily){
+  const c=cur(),monthly=daily*30,cn=OBJ[m.obj].cn,cnp=OBJ[m.obj].cnp;
+  const R=m.sc.map(s=>{const cv=monthly/s.cost,rev=m.uv?cv*m.uv:null;return {s,cv,rev,profit:rev!=null?rev*m.margin/100-monthly:null}}),b=R[1];
+  let v='';
+  if(b.profit!=null)v=b.profit>=0?`<div class="callout info">بالأرقام دي المتوقع تكسب حوالي <b>${money(b.profit)} ${esc(c)}</b> في الشهر بعد خصم الإعلان.</div>`:`<div class="callout">بالأرقام دي المتوقع تخسر حوالي <b>${money(-b.profit)} ${esc(c)}</b> في الشهر. راجع السعر أو الكريتيف أو العرض قبل ما تصرف.</div>`;
+  else v='<div class="callout">دخّل سعر البيع عشان أحسبلك الإيراد والربح.</div>';
+  return `<div class="card"><h3>لو صرفت ${money(monthly)} ${esc(c)} في الشهر (${money(daily)} يوميًا)</h3><div class="grid kp">${R.map(r=>`<div class="kpi">${pill(r.s.cls,r.s.l)}<b>${nf(Math.round(r.cv))} ${cnp}</b><span class="muted small">تكلفة ${cn}: ${money(r.s.cost)} ${esc(c)}</span>${r.rev!=null?`<span class="muted small">إيراد: ${money(r.rev)} · ربح: ${r.profit>=0?'+':'−'}${money(Math.abs(r.profit))}</span>`:''}</div>`).join('')}</div>${v}<p class="muted small">ده توقع تقريبي من متوسطات المجال مش ضمان. "أساسي" هو الأقرب للمتوقع، "متحفظ" لو الأداء أضعف، "متفائل" لو أحسن.</p></div>`;
 }
 const needFx=m=>`<div class="callout">دخّل سعر الدولار أو اكتب CPM بتاعك بالـ${esc(cur())} عشان يبدأ الحساب.</div>`;
 
 function viewForecast(){
-  const m=model(),c=cur(),cn=cvName(m)==='ليد'?'ليد':'طلب',nm=costName(m);
+  const m=model(),c=cur(),cn=cvName(m),nm=costName(m);
   let h=`<div class="card"><h2>التوقعات من الأول</h2><p class="muted small">ابدأ بنوع المجال وأرقام المنتج. من غير أي حملة سابقة هتتحسب التوقعات من متوسطات المجال والمنصة (افتراضات عامة مش بيانات حية)، فعدّل أي رقم بأرقام حسابك.</p>
    ${m.src==='hist'&&!m.A.spend?'<div class="callout info">مفيش نتايج مسجلة لسه، فبستخدم متوسطات المجال.</div>':''}${modelInputs(m)}
    <div class="row"><button class="btn primary" data-act="saveplan">احسب واحفظ</button><button class="btn" data-act="resetplan">رجّع الافتراضي</button></div></div>`;
+  if(m.obj==='sales')h+=productsCard(m);
   if(!m.sc.length)return h+needFx(m);
-  h+=`<div class="card"><h3>المتوقع لكل ${cn} (${esc(c)})</h3><div class="tablewrap"><table><tr><th>السيناريو</th><th>CPM</th><th>CTR</th><th>CPC</th><th>نقرة ← ${cn}</th><th>${nm}</th><th>ROAS</th></tr>${m.sc.map(s=>`<tr><td>${pill(s.cls,s.l)}</td><td class="num">${nf(r2(s.cpm))}</td><td class="num">${nf(r2(s.ctr))}%</td><td class="num"><b>${nf(r2(s.cpc))}</b></td><td class="num">${nf(r2(s.cvr))}%</td><td class="num"><b>${nf(r2(s.cost))}</b></td><td class="num">${s.roas?nf(r2(s.roas))+'x':'—'}</td></tr>`).join('')}</table></div>
-   <p class="muted small">متحفظ: CPM أعلى 25% وCTR والتحويل أقل 20%. متفائل: CPM أقل 15% وCTR والتحويل أعلى 20%.</p></div>`;
+  {const dd=budgetDaily();if(dd!=null)h+=summaryCard(m,dd);else h+='<div class="callout info">اكتب الميزانية (شهرية أو يومية) واضغط "احسب واحفظ" وهتشوف المتوقع بالطلبات والأرباح.</div>'}
+  h+=`<div class="card"><details><summary>تفاصيل الأرقام (تكلفة الظهور والنقرة والطلب)</summary><h3>المتوقع لكل ${cn} (${esc(c)})</h3><div class="tablewrap"><table><tr><th>السيناريو</th><th>تكلفة 1000 ظهور</th><th>نسبة النقر</th><th>تكلفة النقرة</th><th>نقرة ← ${cn}</th><th>${nm}</th><th>العائد على الإعلان (ROAS)</th></tr>${m.sc.map(s=>`<tr><td>${pill(s.cls,s.l)}</td><td class="num">${nf(r2(s.cpm))}</td><td class="num">${nf(r2(s.ctr))}%</td><td class="num"><b>${nf(r2(s.cpc))}</b></td><td class="num">${nf(r2(s.cvr))}%</td><td class="num"><b>${nf(r2(s.cost))}</b></td><td class="num">${s.roas?nf(r2(s.roas))+'x':'—'}</td></tr>`).join('')}</table></div>
+   <p class="muted small">متحفظ: CPM أعلى 25% وCTR والتحويل أقل 20%. متفائل: CPM أقل 15% وCTR والتحويل أعلى 20%. ROAS 3x يعني كل 1 جنيه إعلان بيرجع 3 جنيه مبيعات.</p></details></div>`;
   if(m.beCost){
     const b=m.base,ok=b.cost<=m.beCost,mid=b.cost<=m.beCost*1.25;
     h+=`<div class="card"><h3>نقطة التعادل ${ok?pill('good','التوقع داخل الربحية'):mid?pill('warn','على الحافة'):pill('bad','التوقع فوق التعادل')}</h3><div class="grid kp">${kpi('أقصى '+nm+' تتحمله',money(m.beCost)+' '+esc(c))}${kpi('ROAS التعادل',nf(r2(m.beRoas))+'x')}${kpi('أقصى CPC مقبول',nf(r2(m.beCost*b.cvr/100)))}${kpi('CVR المطلوب عند CPC الحالي',nf(r2(b.cpc/m.beCost*100))+'%')}</div>
      ${ok?'':`<p class="small">التوقع الأساسي لـ${nm} ${money(b.cost)} فوق أقصى تكلفة ${money(m.beCost)}. محتاج تقلل التكلفة ${Math.round((1-m.beCost/b.cost)*100)}% أو ترفع قيمة الـ${cn} لـ${money(b.cost/(m.margin/100))}. حسّن العرض أو السعر أو الكريتيف قبل ما تصرف.</p>`}<p class="muted small">أقصى تكلفة = قيمة الـ${cn} × الهامش.</p></div>`;
     const fs=[.6,.8,1,1.25,1.5];
     h+=`<div class="card"><h3>حساسية ${nm} للـCTR والتحويل</h3><div class="tablewrap"><table><tr><th>CTR ↓ / التحويل →</th>${fs.map(x=>`<th>${nf(r2(b.cvr*x))}%</th>`).join('')}</tr>${fs.map(a=>`<tr><th>${nf(r2(b.ctr*a))}%</th>${fs.map(x=>{const cost=b.cpm/(10*b.ctr*a)/(b.cvr*x/100),cl=cost<=m.beCost?'good':cost<=m.beCost*1.25?'warn':'bad';return `<td class="num" style="background:var(--${cl}-soft)">${nf(Math.round(cost))}</td>`}).join('')}</tr>`).join('')}</table></div><p class="muted small">أخضر داخل التعادل، أصفر لحد +25%، أحمر أعلى.</p></div>`;
-  }else h+='<div class="callout">دخّل متوسط قيمة الطلب (وهامش الربح) عشان تظهر نقطة التعادل والـROAS.</div>';
+  }else{const need=m.base.cost/(m.margin/100);h+=`<div class="card"><h3>من غير قيمة للـ${cn}</h3><p>مش مشكلة. الأداة شغالة بالتكاليف: ${nm} المتوقعة <b>${money(m.base.cost)} ${esc(c)}</b>. عشان الحملة تتعادل لازم ${cn} الواحد يجيبلك قيمة (إيراد) لا تقل عن <b>${money(need)} ${esc(c)}</b> عند هامش ${nf(m.margin)}%.</p><p class="muted small">لما تعرف القيمة اكتبها فوق وهتظهر الربحية والـROAS.</p></div>`}
   h+=`<div class="row"><button class="btn primary" data-act="tab" data-id="test">كمّل: خطة التيست ←</button></div>`;
   return h;
 }
@@ -240,22 +308,34 @@ function viewForecast(){
 /* ---------- test phase ---------- */
 const tgtCost=m=>m.beCost||(m.base&&m.base.cost)||null;
 function tp(m){
-  const days=pvn('days')??7,sets=pvn('sets')??3,kill=pvn('kill')??2;
+  const days=pvn('days')??7,sets=pvn('sets')??3,ads=pvn('ads')??2,kill=pvn('kill')??2;
   const sug=m.base?Math.round(sets*30*m.base.cost/days):null;
-  const d=pvn('daily');
-  return {days,sets,kill,sug,daily:d!=null?d:sug,userDaily:d!=null};
+  const d=budgetDaily();
+  return {days,sets,ads,kill,sug,daily:d!=null?d:sug,userDaily:d!=null};
 }
 function testRows(m,t){const total=t.daily*t.days;return m.sc.map(s=>{const imp=total/s.cpm*1000,clk=imp*s.ctr/100,cv=clk*s.cvr/100,rev=m.uv?cv*m.uv:null;return {s,imp,clk,cv,rev,roas:rev!=null?rev/total:null,profit:rev!=null?rev*m.margin/100-total:null}})}
+function testBudgetCard(m,t){
+  const c=cur(),cn=OBJ[m.obj].cn,fx=m.fx||(isUsd()?1:null);
+  if(!m.base)return '';
+  const lean=t.sets*15*m.base.cost,std=t.sets*30*m.base.cost;
+  let h=`<div class="card"><h3>التيست بكام في مجال «${esc(m.ind)}»؟</h3><div class="grid kp">${kpi(`تكلفة الـ${cn} المتوقعة`,money(m.base.cost)+' '+esc(c))}${kpi('تيست مصغّر',money(lean)+' '+esc(c),`15 ${OBJ[m.obj].cnp} لكل مجموعة · يوميًا ${money(lean/t.days)}`)}${kpi('تيست قياسي (موصى بيه)',money(std)+' '+esc(c),`30 ${OBJ[m.obj].cnp} لكل مجموعة · يوميًا ${money(std/t.days)}`)}${kpi('لكل إعلان في اليوم',money(std/t.days/(t.sets*t.ads))+' '+esc(c),`${nf(t.sets)} مجموعات × ${nf(t.ads)} إعلانات`)}</div><p class="muted small">محسوبة لـ${nf(t.sets)} مجموعات خلال ${nf(t.days)} يوم. المصغّر بيدّيك إشارة أولية، والقياسي بيدّيك قرار أوثق.</p>`;
+  if(fx){
+    const pm=FCPL.find(x=>x[0]===m.plat)||FCPL[0];
+    h+=`<details><summary>مقارنة ميزانية التيست بين كل المجالات</summary><div class="tablewrap"><table><tr><th>المجال</th><th>تكلفة ${cn} متوقعة</th><th>تيست مصغّر</th><th>تيست قياسي</th><th>يوميًا (قياسي)</th></tr>${INDUSTRIES.map(ind=>{const P=FCP[ind]||FCP_DEF,cost=P[0]*pm[2]*fx/(10*P[1]*pm[3])/((m.obj!=='sales'?P[3]:P[2])*pm[4]/100);return `<tr ${ind===m.ind?'style="background:var(--accent-soft)"':''}><td>${esc(ind)}</td><td class="num">${money(cost)}</td><td class="num">${money(cost*15*t.sets)}</td><td class="num"><b>${money(cost*30*t.sets)}</b></td><td class="num">${money(cost*30*t.sets/t.days)}</td></tr>`}).join('')}</table></div><p class="muted small">حسب متوسطات المجال على ${esc(pm[1])} (افتراضات عامة). عدّل أرقامك في التوقعات لو عندك أرقام حسابك.</p></details>`;
+  }
+  return h+'</div>';
+}
 function viewTest(){
   const m=model(),c=cur(),t=tp(m),cn=cvName(m);
-  let h=`<div class="card"><h2>مرحلة التيست</h2><p class="muted small">قبل ما تصرف: هتصرف كام وهتجيب كام نتيجة وROAS كام. الأرقام من تاب التوقعات.</p>
-   <div class="grid kp">${fld('p_daily',`الميزانية اليومية (${c})`,t.daily!=null?Math.round(t.daily):null,{type:'number',hint:t.userDaily?'':'مقترحة'})}${fld('p_days','أيام التيست',t.days,{type:'number'})}${fld('p_sets','عدد المجموعات / الكريتيف',t.sets,{type:'number'})}${fld('p_kill','وقف بعد صرف (× التكلفة المستهدفة) من غير نتيجة',t.kill,{type:'number'})}</div>
+  let h=`<div class="card"><h2>مرحلة التيست</h2><p class="muted small">اكتب الميزانية (شهرية أو يومية) وعدد أيام التيست، والأداة بتحسب هتصرف كام وهتجيب كام. الميزانية الشهرية بتتقسم على 30 يوم، والتيست بيصرف منها أيام التيست بس.</p>
+   <div class="grid kp">${fld('p_budget',`ميزانية التيست (${c})`,t.daily!=null?Math.round(pvs('bper','month')==='month'?t.daily*30:t.daily):null,{type:'number',hint:t.userDaily?'':'مقترحة'})}${sel('p_bper','الميزانية دي',[['month','شهرية'],['day','يومية']],pvs('bper','month'))}${fld('p_days','أيام التيست',t.days,{type:'number'})}${fld('p_sets','عدد المجموعات (Ad Sets)',t.sets,{type:'number'})}${fld('p_ads','إعلانات في كل مجموعة',t.ads,{type:'number'})}${fld('p_kill','وقف بعد صرف (× التكلفة المستهدفة) من غير نتيجة',t.kill,{type:'number'})}</div>
    <div class="row"><button class="btn primary" data-act="saveplan">احسب واحفظ</button></div></div>`;
   if(!m.sc.length)return h+needFx(m);
+  h+=testBudgetCard(m,t);
   const total=t.daily*t.days,R=testRows(m,t),b=R[1],per=b.cv/t.sets,perC=R[0].cv/t.sets,tg=tgtCost(m);
-  h+=`<div class="card"><h3>المتوقع بعد ${nf(t.days)} يوم · صرف ${money(total)} ${esc(c)}</h3><div class="tablewrap"><table><tr><th>السيناريو</th><th>ظهور</th><th>نقرات</th><th>${cn==='ليد'?'ليدز':'طلبات'}</th>${b.rev!=null?'<th>الإيراد</th><th>ROAS</th><th>صافي الربح</th>':''}</tr>${R.map(r=>`<tr><td>${pill(r.s.cls,r.s.l)}</td><td class="num">${cmpn(Math.round(r.imp))}</td><td class="num">${cmpn(Math.round(r.clk))}</td><td class="num"><b>${nf(Math.round(r.cv*10)/10)}</b></td>${r.rev!=null?`<td class="num">${money(r.rev)}</td><td class="num"><b>${nf(r2(r.roas))}x</b></td><td class="num" style="color:var(--${r.profit>=0?'good':'bad'})">${r.profit>=0?'+':''}${money(r.profit)}</td>`:''}</tr>`).join('')}</table></div><p class="muted small">صافي الربح = الإيراد × هامش ${nf(m.margin)}% − الصرف. السالب هو تكلفة التعلم المتوقعة.</p></div>`;
+  h+=`<div class="card"><h3>المتوقع بعد ${nf(t.days)} يوم · صرف ${money(total)} ${esc(c)}</h3><div class="tablewrap"><table><tr><th>السيناريو</th><th>ظهور</th><th>نقرات</th><th>${OBJ[m.obj].cnp}</th>${b.rev!=null?'<th>الإيراد</th><th>ROAS</th><th>صافي الربح</th>':''}</tr>${R.map(r=>`<tr><td>${pill(r.s.cls,r.s.l)}</td><td class="num">${cmpn(Math.round(r.imp))}</td><td class="num">${cmpn(Math.round(r.clk))}</td><td class="num"><b>${nf(Math.round(r.cv*10)/10)}</b></td>${r.rev!=null?`<td class="num">${money(r.rev)}</td><td class="num"><b>${nf(r2(r.roas))}x</b></td><td class="num" style="color:var(--${r.profit>=0?'good':'bad'})">${r.profit>=0?'+':''}${money(r.profit)}</td>`:''}</tr>`).join('')}</table></div><p class="muted small">صافي الربح = الإيراد × هامش ${nf(m.margin)}% − الصرف. السالب هو تكلفة التعلم المتوقعة.</p></div>`;
   const okc=per>=30?'good':per>=10?'warn':'bad',need30=t.sets*30*m.base.cost,need15=t.sets*15*m.base.cost,maxSets=Math.max(1,Math.floor(b.cv/30));
-  h+=`<div class="card"><h3>هل الميزانية كفاية للحكم؟ ${pill(okc,per>=30?'كفاية':per>=10?'محدودة':'قليلة')}</h3><div class="grid kp">${kpi('صرف كل مجموعة',money(total/t.sets)+' '+esc(c))}${kpi('نتايج لكل مجموعة (أساسي)',nf(Math.round(per*10)/10),'متحفظ: '+nf(Math.round(perC*10)/10))}${kpi('ميزانية لـ30 نتيجة/مجموعة',money(need30)+' '+esc(c),'يوميًا '+money(need30/t.days))}${kpi('تيست مصغّر (15 نتيجة)',money(need15)+' '+esc(c),'يوميًا '+money(need15/t.days))}</div>
+  h+=`<div class="card"><h3>هل الميزانية كفاية للحكم؟ ${pill(okc,per>=30?'كفاية':per>=10?'محدودة':'قليلة')}</h3><div class="grid kp">${kpi('صرف كل مجموعة',money(total/t.sets)+' '+esc(c),'لكل إعلان '+money(total/t.sets/t.ads))}${kpi('نتايج لكل مجموعة (أساسي)',nf(Math.round(per*10)/10),'متحفظ: '+nf(Math.round(perC*10)/10))}${kpi('ميزانية لـ30 نتيجة/مجموعة',money(need30)+' '+esc(c),'يوميًا '+money(need30/t.days))}${kpi('تيست مصغّر (15 نتيجة)',money(need15)+' '+esc(c),'يوميًا '+money(need15/t.days))}</div>
    <p class="muted small">قاعدة عملية (افتراض): حوالي 30 نتيجة لكل مجموعة عشان القرار يبقى على رقم مش صدفة. ميزانيتك الحالية تكفي لحد ${maxSets} مجموعة بالمعيار ده.</p></div>`;
   if(tg){
     const kc=Math.round(tg*t.kill),stp=['سيب الإعلانات تخلّص مرحلة التعلم من غير تعديل.','أول قراءة: وقف أي مجموعة صرفت '+money(kc)+' من غير نتيجة.','قارن CTR وCPC بين الكريتيف واقفل الأضعف.','كمّل الفائز وجهّز للاسكيل.'];
@@ -270,7 +350,7 @@ function viewTest(){
 /* ---------- scale ---------- */
 function scaleBase(m){
   const win=new Set(campList(m).filter(x=>x.phase==='test'&&x.cls==='good').map(x=>x.name));
-  const T=agg(S.entries.filter(e=>win.has(e.name||'بدون اسم'))),cv=m.obj==='leads'?T.leads:T.sales,uv=m.uv;
+  const T=agg(S.entries.filter(e=>win.has(e.name||'بدون اسم'))),cv=convOf(T,m.obj),uv=m.uv;
   if(T.spend>0&&cv>=10&&uv){const r=cv*uv/T.spend;return {roas:r,src:`الحملات الفايزة في التيست (${nf(cv)} نتيجة)`}}
   return m.base&&m.base.roas?{roas:m.base.roas,src:'التوقع الأساسي'}:null;
 }
@@ -296,7 +376,7 @@ function viewScale(){
   let h=`<div class="card"><h2>خطة الاسكيل</h2><p class="muted small">بعد ما التيست يطلع فايز: زوّد الميزانية على خطوات، مع افتراض إن الـROAS بينزل كل ما الميزانية تتضاعف.</p>
    <div class="grid kp">${fld('p_sstart',`ميزانية البداية اليومية (${c})`,P.start!=null?Math.round(P.start):null,{type:'number',hint:'افتراضي: ميزانية التيست'})}${fld('p_sstep','الزيادة كل خطوة %',P.step,{type:'number'})}${fld('p_sint','كل كام يوم',P.int,{type:'number'})}${fld('p_sweeks','مدة الخطة (أسابيع)',P.weeks,{type:'number'})}${fld('p_sdecay','نزول ROAS عند مضاعفة الميزانية %',P.decay,{type:'number',hint:'افتراض'})}${fld('p_scap',`سقف الميزانية اليومية (اختياري)`,P.cap,{type:'number'})}</div>
    <div class="row"><button class="btn primary" data-act="saveplan">احسب واحفظ</button></div></div>`;
-  if(!base||!P.start||!m.beRoas)return h+`<div class="callout">${!m.sc.length?'كمّل التوقعات الأول.':!m.uv?'دخّل متوسط قيمة الطلب في تاب التوقعات عشان أحسب الـROAS.':'دخّل ميزانية البداية.'}</div>`;
+  if(!base||!P.start||!m.beRoas)return h+`<div class="callout">${!m.sc.length?'كمّل التوقعات الأول.':!m.uv?'الاسكيل بيحتاج قيمة للـ'+OBJ[m.obj].cn+' (في تاب التوقعات) عشان أحسب الـROAS. اختياري بس من غيرها مفيش ربحية.':'دخّل ميزانية البداية.'}</div>`;
   const R=scaleCalc(m,base.roas,P),be=m.beRoas*1.1,bmax=P.decay>0&&base.roas>be?P.start*Math.pow(2,(1-be/base.roas)/(P.decay/100)):null,stopped=R.rows.find(r=>r.st==='stop');
   h+=`<div class="card"><h3>الملخص ${base.roas>=be?pill('good','فيه مساحة اسكيل'):pill('bad','مفيش مساحة اسكيل')}</h3><div class="grid kp">${kpi('ROAS البداية',nf(r2(base.roas))+'x',base.src)}${kpi('ROAS التعادل',nf(r2(m.beRoas))+'x')}${kpi('أقصى ميزانية يومية مربحة',bmax?money(bmax)+' '+esc(c):'—',bmax?'ROAS يفضل ≥ 1.1× التعادل':'')}${kpi('إجمالي الصرف',money(R.cs)+' '+esc(c))}${kpi('الإيراد المتوقع',money(R.cr)+' '+esc(c))}${kpi('صافي الربح المتوقع',(R.cp>=0?'+':'')+money(R.cp)+' '+esc(c))}</div>
    ${stopped?`<p class="small">الخطة بتثبّت الميزانية عند ${money(stopped.bud)} ${esc(c)} يوميًا من الخطوة ${stopped.i+1}، لأن الزيادة بعد كده بتنزّل الـROAS تحت هامش الأمان.</p>`:''}</div>`;
@@ -308,13 +388,13 @@ function viewScale(){
 
 /* ---------- actual vs expected ---------- */
 function actual(m){
-  const A=m.A,cv=m.obj==='leads'?A.leads:A.sales;
+  const A=m.A,cv=convOf(A,m.obj);
   if(!A.spend)return null;
   const rev=A.rev>0?A.rev:(cv&&m.uv?cv*m.uv:null);
   return {spend:A.spend,cv,cpm:A.imp?A.spend/A.imp*1000:null,ctr:A.imp?A.clk/A.imp*100:null,cpc:A.clk?A.spend/A.clk:null,cvr:A.clk&&cv!=null?cv/A.clk*100:null,cost:cv?A.spend/cv:null,roas:rev!=null?rev/A.spend:null,aov:A.sales&&A.rev?A.rev/A.sales:null};
 }
 function verdict(m,rows){
-  const a=agg(rows),cv=m.obj==='leads'?a.leads:a.sales,tg=tgtCost(m),t=tp(m);
+  const a=agg(rows),cv=convOf(a,m.obj),tg=tgtCost(m),t=tp(m);
   if(!tg)return {v:'—',cls:'info',why:'كمّل التوقعات الأول عشان أحدد القرار.',a,cv};
   if(!cv){return a.spend>=tg*t.kill?{v:'أوقف',cls:'bad',why:`صرف ${money(a.spend)} (${nf(t.kill)}× المستهدف) من غير نتيجة.`,a,cv}:{v:'استنى',cls:'info',why:`لسه تحت حد الوقف ${money(tg*t.kill)}.`,a,cv}}
   const cost=a.spend/cv,roas=m.uv?cv*m.uv/a.spend:null;
@@ -323,10 +403,11 @@ function verdict(m,rows){
   if(cost<=tg*1.25)return {v:'كمّل وراقب',cls:'warn',why:w,a,cv};
   return {v:'أوقف أو عدّل',cls:'bad',why:w,a,cv};
 }
-function campList(m){
-  const map=new Map();S.entries.forEach(e=>{const k=e.name||'بدون اسم';if(!map.has(k))map.set(k,[]);map.get(k).push(e)});
-  return [...map].map(([name,rows])=>({name,phase:rows.some(r=>r.phase==='scale')?'scale':'test',...verdict(m,rows)}));
+function groupList(m,key,rws){
+  const map=new Map();(rws||S.entries).forEach(e=>{const k=(e[key]!=null&&e[key]!==''?String(e[key]):'(غير محدد)');if(!map.has(k))map.set(k,[]);map.get(k).push(e)});
+  return [...map].map(([name,rows])=>({name,rows,phase:rows.some(r=>r.phase==='scale')?'scale':'test',...verdict(m,rows)})).sort((a,b)=>b.a.spend-a.a.spend);
 }
+const campList=m=>groupList(m,'name');
 function diagnosis(m,ac){
   const b=m.base,out=[];if(!ac||!b)return out;
   const chk=(k,lab,low,msg)=>{if(ac[k]==null)return;const r=low?b[k]/ac[k]:ac[k]/b[k];if(r<.85)out.push([r,`${lab} أضعف من المتوقع (${nf(r2(ac[k]))} مقابل ${nf(r2(b[k]))}). ${msg}`])};
@@ -340,7 +421,7 @@ function priorities(m,ac,camps){
   const p=[],t=tp(m);
   if(!m.sc.length)p.push('اكمل التوقعات: اختار نوع المجال ودخّل سعر الدولار أو CPM بتاعك.');
   else{
-    if(!m.uv)p.push('دخّل متوسط قيمة الطلب (وهامش الربح) عشان أحسبلك التعادل والـROAS.');
+    if(!m.uv)p.push('اختياري: دخّل قيمة الـ'+OBJ[m.obj].cn+' (أو منتجاتك) عشان أحسبلك التعادل والـROAS. من غيرها هتشوف التكاليف بس.');
     else if(m.base.cost>m.beCost)p.push(`التوقع الأساسي فوق التعادل (${money(m.base.cost)} مقابل ${money(m.beCost)}): حسّن العرض أو السعر قبل ما تصرف.`);
     if(t.daily&&m.base){const per=t.daily*t.days/t.sets/m.base.cost;if(per<30)p.push(`ميزانية التيست تكفي لـ${nf(Math.round(per))} نتيجة لكل مجموعة بس: زوّدها أو قلّل المجموعات.`)}
   }
@@ -348,7 +429,6 @@ function priorities(m,ac,camps){
   else{
     camps.filter(c=>c.v==='اسكيل').forEach(c=>p.push(`سكّل «${c.name}» حسب خطة الاسكيل.`));
     camps.filter(c=>c.v==='أوقف'||c.v==='أوقف أو عدّل').forEach(c=>p.push(`راجع أو أوقف «${c.name}»: ${c.why}`));
-    diagnosis(m,ac).slice(0,2).forEach(x=>p.push(x));
   }
   return p.slice(0,5);
 }
@@ -358,48 +438,11 @@ function cmpRow(l,e,a,dir,f){
   return `<tr><td>${l}</td><td class="num">${f(e)}</td><td class="num"><b>${f(a)}</b></td><td>${pill(cl,cl==='good'?'أحسن':cl==='warn'?'قريب':'أضعف')}</td></tr>`;
 }
 
-/* ---------- dashboard ---------- */
-function viewDash(){
-  const b=curBrand(),m=model(),t=tp(m),c=cur(),ac=actual(m),camps=campList(m);
-  const stage=S.entries.some(e=>e.phase==='scale')?2:S.entries.length?1:0,STG=['قبل الإطلاق','مرحلة التيست','مرحلة الاسكيل'];
-  const steps=[['forecast','١ التوقعات','احسب المتوقع والتعادل'],['test','٢ التيست','ميزانية ونتايج متوقعة'],['scale','٣ الاسكيل','خطة زيادة الميزانية'],['entries','٤ النتايج الفعلية','سجّل وقارن']];
-  let h=`<div class="card"><div class="row between"><h2>${esc(b.name)}</h2>${pill(stage===2?'good':stage===1?'info':'warn',STG[stage])}</div><div class="steps">${steps.map(([k,l,d],i)=>`<button class="step ${i===stage+0&&false?'on':''}" data-act="tab" data-id="${k}"><b>${l}</b><span class="muted small">${d}</span></button>`).join('')}</div></div>`;
-  if(m.sc.length){
-    const R=t.daily?testRows(m,t):null,bs=R?R[1]:null,base=scaleBase(m),P=sp(m,t);
-    let bmax=null;if(base&&m.beRoas&&P.start&&P.decay>0&&base.roas>m.beRoas*1.1)bmax=P.start*Math.pow(2,(1-m.beRoas*1.1/base.roas)/(P.decay/100));
-    h+=`<div class="grid kp">${kpi('صرف التيست المخطط',t.daily?money(t.daily*t.days)+' '+esc(c):'—',t.daily?`${nf(t.days)} يوم · ${nf(t.sets)} مجموعات`:'')}${kpi('نتايج التيست المتوقعة',bs?nf(Math.round(bs.cv)):'—',m.obj==='leads'?'ليدز':'طلبات')}${kpi('ROAS متوقع',m.base.roas?nf(r2(m.base.roas))+'x':'—','التعادل '+(m.beRoas?nf(r2(m.beRoas))+'x':'—'))}${kpi(costName(m)+' متوقع',money(m.base.cost)+' '+esc(c),m.beCost?'أقصى '+money(m.beCost):'')}${kpi('أقصى ميزانية يومية مربحة',bmax?money(bmax)+' '+esc(c):'—','من خطة الاسكيل')}</div>`;
-  }else h+=`<div class="card empty"><h3>ابدأ بالتوقعات</h3><p class="muted">اختار نوع المجال وأرقام المنتج وهتشوف المتوقع والتعادل قبل ما تصرف.</p><button class="btn primary" data-act="tab" data-id="forecast">روح للتوقعات</button></div>`;
-  const pr=priorities(m,ac,camps);
-  h+=`<div class="card"><h3>أهم الأولويات دلوقتي</h3>${pr.length?pr.map((x,i)=>`<div class="prio"><i>${i+1}</i><span>${esc(x)}</span></div>`).join(''):'<p class="muted">كله ماشي حسب المتوقع.</p>'}</div>`;
-  if(ac&&m.base){
-    const sp0=t.daily?t.daily*t.days:null,pct=sp0?Math.min(100,ac.spend/sp0*100):null;
-    h+=`<div class="card"><h3>الفعلي مقابل المتوقع</h3>${pct!=null?`<div class="mini" style="grid-template-columns:150px 1fr 110px"><span>صرف التيست</span><div class="meter"><i style="width:${pct}%"></i></div><b>${money(ac.spend)} / ${money(sp0)}</b></div>`:''}<div class="tablewrap"><table><tr><th>المؤشر</th><th>المتوقع</th><th>الفعلي</th><th></th></tr>${cmpRow('CPM',m.base.cpm,ac.cpm,-1,x=>nf(r2(x)))}${cmpRow('CTR',m.base.ctr,ac.ctr,1,x=>nf(r2(x))+'%')}${cmpRow('CPC',m.base.cpc,ac.cpc,-1,x=>nf(r2(x)))}${cmpRow('نقرة ← '+cvName(m),m.base.cvr,ac.cvr,1,x=>nf(r2(x))+'%')}${cmpRow(costName(m),m.base.cost,ac.cost,-1,x=>nf(r2(x)))}${cmpRow('ROAS',m.base.roas,ac.roas,1,x=>nf(r2(x))+'x')}</table></div>
-     ${diagnosis(m,ac).length?`<h4>أين المشكلة؟</h4><ul class="tight">${diagnosis(m,ac).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="muted small">مفيش مؤشر بعيد عن المتوقع.</p>'}</div>`;
-    h+=`<div class="card"><h3>قرار كل حملة</h3><div class="tablewrap"><table><tr><th>الحملة</th><th>المرحلة</th><th>الصرف</th><th>النتايج</th><th>القرار</th><th>السبب</th></tr>${camps.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.phase==='scale'?'اسكيل':'تيست'}</td><td class="num">${money(x.a.spend)}</td><td class="num">${nf(x.cv)}</td><td>${pill(x.cls,x.v)}</td><td class="small">${esc(x.why)}</td></tr>`).join('')}</table></div></div>`;
-    const by=new Map();sortedEntries().forEach(e=>{const d=e.date||'';const o=by.get(d)||{s:0,r:0,c:0};o.s+=num(e.spend)||0;const cv=m.obj==='leads'?num(e.leads):num(e.sales);o.c+=cv||0;o.r+=(num(e.revenue)||((cv||0)*(m.uv||0)));by.set(d,o)});
-    let cum=0;const pts=[...by].map(([d,o])=>{cum+=o.r*m.margin/100-o.s;return {label:d.slice(5),v:Math.round(cum)}});
-    h+=`<div class="card"><h3>صافي الربح التراكمي (فعلي)</h3>${lineChart(pts,'صافي الربح')}<p class="muted small">الإيراد × الهامش − الصرف.</p></div>`;
-  }
-  return h;
-}
-
-/* ---------- actual results ---------- */
-function viewEntries(){
-  const m=model(),c=cur(),names=[...new Set(S.entries.map(e=>e.name).filter(Boolean))];
-  let h=`<div class="card"><h2>النتايج الفعلية</h2><p class="muted small">سجّل أرقام كل حملة (يوم أو فترة). الأداة بتقارنها بالمتوقع وتقولك أوقف ولا كمّل ولا اسكيل.</p>
-   <div class="grid kp">${fld('e_date','التاريخ',today(),{type:'date'})}${fld('e_name','اسم الحملة',null,{list:'enames',ph:'مثال: تيست - فيديو UGC'})}<datalist id="enames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${sel('e_phase','المرحلة',[['test','تيست'],['scale','اسكيل']],'test')}${sel('e_plat','المنصة',Object.entries(PLNAME),'meta')}</div>
-   <div class="grid kp">${[['spend',`الصرف (${c})`],['impressions','الظهور'],['clicks','النقرات'],['leads','ليدز'],['sales','طلبات / مبيعات'],['revenue','الإيراد']].map(([k,l])=>fld('e_'+k,l,null,{type:'number'})).join('')}</div>
-   <div class="row"><button class="btn primary" data-act="addentry">+ سجّل النتيجة</button></div></div>`;
-  if(!S.entries.length)return h+'<div class="card empty"><p class="muted">مفيش نتايج مسجلة لسه.</p></div>';
-  h+=`<div class="card"><h3>السجل (${S.entries.length})</h3><div class="tablewrap"><table><tr><th>التاريخ</th><th>الحملة</th><th>المرحلة</th><th>الصرف</th><th>نقرات</th><th>${m.obj==='leads'?'ليدز':'طلبات'}</th><th>التكلفة</th><th>ROAS</th><th></th></tr>${[...sortedEntries()].reverse().map(e=>{const cv=m.obj==='leads'?num(e.leads):num(e.sales),sp0=num(e.spend),rev=num(e.revenue);return `<tr><td>${esc(e.date)}</td><td>${esc(e.name)}</td><td>${e.phase==='scale'?'اسكيل':'تيست'}</td><td class="num">${money(sp0)}</td><td class="num">${nf(num(e.clicks))}</td><td class="num">${nf(cv)}</td><td class="num">${cv&&sp0?money(sp0/cv):'—'}</td><td class="num">${rev&&sp0?nf(r2(rev/sp0))+'x':'—'}</td><td><button class="btn sm danger" data-act="delentry" data-id="${esc(e.id)}">${S.confirm==='ent:'+e.id?'تأكيد؟':'حذف'}</button></td></tr>`}).join('')}</table></div></div>`;
-  return h;
-}
-
 /* ---------- profile ---------- */
 function viewProfile(){
   const isNew=S.mode==='new',b=isNew?{}:(curBrand()||{});
   return `<div class="card"><h2>${isNew?'براند جديد':'ملف البراند'}</h2><datalist id="inds">${INDUSTRIES.map(x=>`<option value="${x}">`).join('')}</datalist>
-   <div class="grid">${fld('b_name','اسم البراند *',b.name)}${fld('b_industry','الصناعة / المجال *',b.industry,{list:'inds',ph:'اكتب أو اختار'})}${fld('b_country','الدولة / السوق',b.country)}${fld('b_currency','العملة',b.currency||'جنيه')}${fld('b_web','الموقع (اختياري)',b.website,{type:'url'})}${fld('b_social','صفحات السوشيال (اختياري)',b.social,{ph:'روابط أو أسماء'})}</div>
+   <div class="grid">${fld('b_name','اسم البراند *',b.name)}${fld('b_industry','الصناعة / المجال *',b.industry,{list:'inds',ph:'اكتب أو اختار'})}${fld('b_country','الدولة / السوق',b.country)}${(()=>{const c=b.currency||'جنيه',o=CURRENCIES.slice();if(!o.some(x=>x[0]===c))o.push([c,c]);return sel('b_currency','العملة',o,c)})()}${fld('b_web','الموقع (اختياري)',b.website,{type:'url'})}${fld('b_social','صفحات السوشيال (اختياري)',b.social,{ph:'روابط أو أسماء'})}</div>
    ${fld('b_desc','عن البراند / المنتج',b.description,{area:1})}${fld('b_aud','الجمهور المستهدف',b.audience,{area:1})}${fld('b_notes','ملاحظات',b.notes,{area:1})}
    <div class="row"><button class="btn primary" data-act="savebrand">${isNew?'إنشاء البراند':'حفظ التعديلات'}</button>${isNew?'<button class="btn" data-act="cancelnew">إلغاء</button>':''}${!isNew&&b.id?`<button class="btn danger" data-act="delbrand">${S.confirm==='delbrand'?'اضغط تاني لتأكيد الحذف':'حذف البراند وكل بياناته'}</button>`:''}</div></div>`;
 }
@@ -466,6 +509,130 @@ function render(){
 }
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(S.pending){const a=document.activeElement;if(!(a&&app.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)))render()}},50)});
 
+/* ---------- analytics core ---------- */
+const dayMs=864e5,dt=s=>new Date((s||today())+'T00:00:00Z').getTime(),ds=t=>new Date(t).toISOString().slice(0,10);
+const inR=(rows,f,t)=>rows.filter(e=>{const x=dt(e.date);return x>=f&&x<=t});
+const CM=()=>ARR((curBrand()||{}).metrics);
+function rangeInfo(){
+  const E=sortedEntries();if(!E.length)return null;
+  const end=dt(E[E.length-1].date);
+  if(S.range==='all'){const st=dt(E[0].date);return {f:st,t:end,pf:null,pt:null,n:Math.round((end-st)/dayMs)+1}}
+  const N=+S.range||7;return {f:end-(N-1)*dayMs,t:end,pf:end-(2*N-1)*dayMs,pt:end-N*dayMs,n:N};
+}
+function kp(rows,m){
+  const a=agg(rows),cv=convOf(a,m.obj),hasRev=a.rev>0||!!(cv&&m.uv),rev=a.rev>0?a.rev:(cv&&m.uv?cv*m.uv:0);
+  return {spend:a.spend,imp:a.imp,clk:a.clk,conv:cv,rev:hasRev?rev:null,ctr:a.imp?a.clk/a.imp*100:null,cpc:a.clk?a.spend/a.clk:null,cpm:a.imp?a.spend/a.imp*1000:null,cvr:a.clk&&cv?cv/a.clk*100:null,cost:cv?a.spend/cv:null,roas:a.spend&&hasRev&&rev?rev/a.spend:null,profit:hasRev?rev*m.margin/100-a.spend:null};
+}
+const fieldSum=(rows,f)=>f.startsWith('cm:')?rows.reduce((a,e)=>a+(num((e.cm||{})[f.slice(3)])||0),0):rows.reduce((a,e)=>a+(num(e[f])||0),0);
+function cmVal(c,rows){
+  if(c.type==='ratio'){const d=fieldSum(rows,c.den);return d?fieldSum(rows,c.num)/d*(num(c.mult)||1):null}
+  const v=rows.map(e=>num((e.cm||{})[c.id])).filter(x=>x!=null);if(!v.length)return null;
+  return c.agg==='avg'?v.reduce((a,b)=>a+b,0)/v.length:c.agg==='last'?v[v.length-1]:v.reduce((a,b)=>a+b,0);
+}
+function metList(m){
+  const nn=x=>nf(r2(x)),o=OBJ[m.obj];
+  return [{k:'spend',l:'الصرف',f:money,dir:0},{k:'rev',l:'الإيراد',f:money,dir:1},{k:'profit',l:'صافي الربح',f:x=>(x>=0?'+':'−')+money(Math.abs(x)),dir:1},{k:'roas',l:'العائد على الإعلان ROAS',f:x=>nn(x)+'x',dir:1},{k:'conv',l:o.cnp,f:x=>nf(Math.round(x*10)/10),dir:1},{k:'cost',l:o.cost,f:money,dir:-1},{k:'ctr',l:'نسبة النقر CTR',f:x=>nn(x)+'%',dir:1},{k:'cvr',l:'نسبة التحويل',f:x=>nn(x)+'%',dir:1},{k:'cpc',l:'تكلفة النقرة',f:nn,dir:-1},{k:'cpm',l:'تكلفة 1000 ظهور',f:nn,dir:-1}]
+   .concat(CM().map(c=>({k:'cm:'+c.id,l:c.name,f:x=>nn(x)+(c.unit?' '+c.unit:''),dir:c.dir==='down'?-1:c.dir==='none'?0:1,cm:c})));
+}
+function mval(k,rows,m){if(k.startsWith('cm:')){const c=CM().find(x=>x.id===k.slice(3));return c?cmVal(c,rows):null}return kp(rows,m)[k]}
+function daySeries(k,from,to,rows,m){const labels=[],vals=[];for(let t=from;t<=to;t+=dayMs){const r=rows.filter(e=>dt(e.date)===t);labels.push(ds(t).slice(5));vals.push(r.length?mval(k,r,m):null)}return {labels,vals}}
+const deltaPct=(c,p)=>c==null||p==null||!p?null:(c-p)/Math.abs(p)*100;
+const deltaEl=(d,dir)=>d==null?'<span class="delta n">—</span>':`<span class="delta ${Math.abs(d)<1||!dir?'n':((d>0)===(dir>0)?'good':'bad')}">${d>0?'▲':'▼'} ${Math.abs(d)>999?'999+':nf(Math.round(Math.abs(d)))}%</span>`;
+
+function insights(m,rows,prev,rg){
+  const out=[],c=cur(),t=tp(m),K=kp(rows,m),o=OBJ[m.obj],add=(cls,x)=>out.push({cls,t:x});
+  if(K.spend>0&&K.conv<10)add('info',`العينة لسه صغيرة (${nf(Math.round(K.conv))} ${o.cnp} بس). خد القرارات بحذر.`);
+  if(prev&&prev.length){const P=kp(prev,m);
+    if(K.cost&&P.cost){const d=(K.cost/P.cost-1)*100;if(d>15)add('bad',`${o.cost} زادت ${Math.round(d)}% عن الفترة اللي قبلها (${money(P.cost)} ← ${money(K.cost)}).`);else if(d<-15)add('good',`${o.cost} قلّت ${Math.round(-d)}% عن الفترة اللي قبلها (${money(P.cost)} ← ${money(K.cost)}).`)}
+    if(K.roas&&P.roas){const d=(K.roas/P.roas-1)*100;if(d<-15)add('bad',`الـROAS نزل ${Math.round(-d)}% (${nf(r2(P.roas))}x ← ${nf(r2(K.roas))}x).`);else if(d>15)add('good',`الـROAS زاد ${Math.round(d)}% (${nf(r2(P.roas))}x ← ${nf(r2(K.roas))}x).`)}
+    if(P.spend&&K.spend){const d=(K.spend/P.spend-1)*100;if(Math.abs(d)>40)add('info',`الصرف ${d>0?'زاد':'قل'} ${Math.round(Math.abs(d))}% عن الفترة اللي قبلها.`)}
+  }
+  if(t.daily&&rg){const avg=K.spend/rg.n;if(avg<t.daily*.7)add('warn',`بتصرف ${money(avg)} ${c} يوميًا، أقل من المخطط ${money(t.daily)}.`);else if(avg>t.daily*1.3)add('warn',`بتصرف ${money(avg)} ${c} يوميًا، أعلى من المخطط ${money(t.daily)}.`)}
+  const G=groupList(m,'name',rows);
+  const waste=G.filter(g=>g.a.spend>0&&!g.cv),ws=waste.reduce((a,g)=>a+g.a.spend,0);
+  if(ws>0&&K.spend&&ws/K.spend>.1)add('bad',`${money(ws)} ${c} (${Math.round(ws/K.spend*100)}% من الصرف) راحت على ${nf(waste.length)} حملة من غير ${o.cnp}: ${waste.slice(0,2).map(g=>'«'+g.name+'»').join('، ')}.`);
+  const ok=G.filter(g=>g.cv>=3).sort((a,b)=>a.a.spend/a.cv-b.a.spend/b.cv)[0];
+  if(ok)add('good',`أحسن حملة «${ok.name}»: ${o.cost} ${money(ok.a.spend/ok.cv)} ${c}.`);
+  G.filter(g=>g.v==='اسكيل').forEach(g=>add('good',`«${g.name}» جاهزة للاسكيل.`));
+  G.filter(g=>g.v==='أوقف أو عدّل').slice(0,2).forEach(g=>add('bad',`«${g.name}» أغلى من المستهدف: ${g.why}`));
+  if(G.length>1&&K.spend&&G[0].a.spend/K.spend>.6)add('warn',`${Math.round(G[0].a.spend/K.spend*100)}% من الصرف على حملة واحدة «${G[0].name}».`);
+  const ds_=daySeries('ctr',rg.f,rg.t,rows,m).vals.filter(x=>x!=null);
+  if(ds_.length>=6){const h=ds_.length>>1,a1=ds_.slice(0,h).reduce((a,b)=>a+b,0)/h,a2=ds_.slice(-h).reduce((a,b)=>a+b,0)/h;if(a2<a1*.8)add('warn',`الـCTR بينزل مع الوقت (${nf(r2(a1))}% ← ${nf(r2(a2))}%). ممكن إجهاد كريتيف: جهّز إعلانات جديدة.`)}
+  if(K.profit!=null)add(K.profit<0?'warn':'good',K.profit<0?`صافي الربح لحد دلوقتي ${money(K.profit)} ${c} (تكلفة التعلم).`:`صافي الربح ${money(K.profit)} ${c} بعد خصم الإعلان.`);
+  const ac=actual(m);diagnosis(m,ac).slice(0,2).forEach(x=>add('warn',x));
+  CM().filter(x=>num(x.target)!=null).forEach(x=>{const v=cmVal(x,rows);if(v==null)return;const up=x.dir!=='down',hit=up?v>=x.target:v<=x.target;add(hit?'good':'warn',`«${x.name}»: ${nf(r2(v))}${x.unit?' '+x.unit:''} مقابل الهدف ${nf(num(x.target))}.`)});
+  const ord={bad:0,warn:1,good:2,info:3};return out.sort((a,b)=>ord[a.cls]-ord[b.cls]).slice(0,9);
+}
+
+/* ---------- dashboard ---------- */
+function filtersBar(){
+  const opt=(a,v)=>a.map(([k,l])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${l}</option>`).join('');
+  return `<div class="filters"><select data-sel="range" aria-label="المدة">${opt([['7','آخر 7 أيام'],['14','آخر 14 يوم'],['30','آخر 30 يوم'],['all','كل الفترة']],S.range)}</select><select data-sel="cmp" aria-label="مقارنة">${opt([['1','قارن بالفترة اللي قبلها'],['0','من غير مقارنة']],S.cmp?'1':'0')}</select></div>`;
+}
+function viewDash(){
+  const b=curBrand(),m=model(),t=tp(m),c=cur(),rg=rangeInfo(),A=(b.analysis||{});
+  const stage=S.entries.some(e=>e.phase==='scale')?2:S.entries.length?1:0,STG=['قبل الإطلاق','مرحلة التيست','مرحلة الاسكيل'];
+  let h=`<div class="card"><div class="row between"><h2>${esc(b.name)} ${pill(stage===2?'good':stage===1?'info':'warn',STG[stage])}</h2>${rg?filtersBar():''}</div>
+   <div class="steps">${[['forecast','١ التوقعات'],['test','٢ التيست'],['scale','٣ الاسكيل'],['entries','٤ النتايج الفعلية']].map(([k,l])=>`<button class="step" data-act="tab" data-id="${k}"><b>${l}</b></button>`).join('')}</div></div>`;
+  const camps=campList(m),ac=actual(m);
+  if(!rg){
+    if(m.sc.length){
+      const R=t.daily?testRows(m,t):null,bs=R?R[1]:null;
+      h+=`<div class="grid kp">${kpi('صرف التيست المخطط',t.daily?money(t.daily*t.days)+' '+esc(c):'—',t.daily?`${nf(t.days)} يوم · ${nf(t.sets)} مجموعات`:'')}${kpi('نتايج التيست المتوقعة',bs?nf(Math.round(bs.cv)):'—',OBJ[m.obj].cnp)}${kpi(costName(m)+' متوقعة',money(m.base.cost)+' '+esc(c),m.beCost?'أقصى '+money(m.beCost):'')}${kpi('ROAS متوقع',m.base.roas?nf(r2(m.base.roas))+'x':'—',m.beRoas?'التعادل '+nf(r2(m.beRoas))+'x':'')}</div>`;
+    }else h+=`<div class="card empty"><h3>ابدأ بالتوقعات</h3><p class="muted">اختار نوع المجال والميزانية وهتشوف المتوقع قبل ما تصرف.</p><button class="btn primary" data-act="tab" data-id="forecast">روح للتوقعات</button></div>`;
+    const pr=priorities(m,ac,camps);
+    h+=`<div class="card"><h3>أهم الأولويات دلوقتي</h3>${pr.map((x,i)=>`<div class="prio"><i>${i+1}</i><span>${esc(x)}</span></div>`).join('')||'<p class="muted">كله تمام.</p>'}</div><div class="card empty"><p class="muted">لما تسجّل أول نتايج هتظهر هنا لوحة التحليلات الكاملة: مؤشرات، مقارنة بالفترة اللي قبلها، رسوم، تفصيل بالحملة والمنتج، وإنسايت.</p><button class="btn" data-act="tab" data-id="entries">سجّل النتايج</button></div>`;
+    return h;
+  }
+  const all=sortedEntries(),rows=inR(all,rg.f,rg.t),prev=(S.cmp&&rg.pf!=null)?inR(all,rg.pf,rg.pt):null,hasPrev=prev&&prev.length;
+  const MT=metList(m);
+  const keys=['spend','rev','profit','roas','conv','cost','ctr','cvr',...CM().map(x=>'cm:'+x.id)];
+  h+=`<div class="scs">${keys.map(k=>{
+    const mt=MT.find(x=>x.k===k),v=mval(k,rows,m);if(!mt||v==null)return '';
+    const pv=hasPrev?mval(k,prev,m):null,sr=daySeries(k,rg.f,rg.t,rows,m).vals;
+    return `<div class="sc"><span class="muted small">${esc(mt.l)}</span><b class="sc-v">${mt.f(v)}${['spend','rev','profit','cost','cpc'].includes(k)?` <span class="muted small">${esc(c)}</span>`:''}</b><div class="sc-f">${hasPrev?deltaEl(deltaPct(v,pv),mt.dir):'<span></span>'}${spark(sr)}</div></div>`}).join('')}</div>`;
+  const ms=MT.find(x=>x.k===S.msel)||MT[0],cur_=daySeries(ms.k,rg.f,rg.t,rows,m),series=[{name:ms.l,vals:cur_.vals}];
+  if(hasPrev)series.push({name:'الفترة السابقة',vals:daySeries(ms.k,rg.pf,rg.pt,prev,m).vals,color:'var(--muted)',dash:true});
+  const K=kp(rows,m),sp2=daySeries('spend',rg.f,rg.t,rows,m),rv2=daySeries('rev',rg.f,rg.t,rows,m);
+  h+=`<div class="cols2"><div class="card"><div class="row between"><h3>الاتجاه اليومي</h3><select data-sel="msel" aria-label="المؤشر" style="width:auto">${MT.map(x=>`<option value="${esc(x.k)}" ${x.k===ms.k?'selected':''}>${esc(x.l)}</option>`).join('')}</select></div>${multiLine(cur_.labels,series,ms.f)}</div>
+   <div class="card"><h3>${K.rev!=null?'الصرف مقابل الإيراد':'الصرف يوميًا'}</h3>${K.rev!=null?multiLine(sp2.labels,[{name:'الصرف',vals:sp2.vals,color:'var(--warn)'},{name:'الإيراد',vals:rv2.vals,color:'var(--good)'}]):multiLine(sp2.labels,[{name:'الصرف',vals:sp2.vals,color:'var(--warn)'}])}</div></div>`;
+  const ins=insights(m,rows,hasPrev?prev:null,rg);
+  h+=`<div class="card"><h3>إنسايت من بياناتك</h3>${ins.length?ins.map(x=>`<div class="insight">${pill(x.cls==='info'?'info':x.cls,x.cls==='good'?'إيجابي':x.cls==='bad'?'مشكلة':x.cls==='warn'?'انتبه':'معلومة')}<span>${esc(x.t)}</span></div>`).join(''):'<p class="muted">سجّل نتايج أكتر عشان تظهر إنسايت.</p>'}
+   ${S.hasSample?`<div class="row"><button class="btn" data-act="genperf" ${S.busy?'disabled':''}>${A.perf?'أعد ':'اعمل '}تحليل الأداء بالذكاء الاصطناعي</button></div>`:''}</div>`;
+  if(A.perf)h+=`<div class="card"><h3>تحليل الأداء (Claude)</h3>${A.perf.headline?`<div class="callout info">${esc(txt(A.perf.headline))}</div>`:''}<div class="grid"><div><b>الإيجابيات</b>${bl(A.perf.wins)}</div><div><b>المشاكل</b>${bl(A.perf.problems)}</div></div><b>الإجراءات المقترحة</b><div class="tablewrap"><table><tr><th>إيه تعمل</th><th>ليه</th><th>أولوية</th></tr>${ARR(A.perf.actions).map(x=>`<tr><td>${esc(x.do)}</td><td class="small">${esc(x.why)}</td><td>${pill(x.priority==='عالية'?'bad':'info',x.priority||'—')}</td></tr>`).join('')}</table></div></div>`;
+  h+=`<div class="cols2"><div class="card"><h3>قمع التحويل</h3>${K.imp?funnelChart([{l:'الظهور',v:K.imp},{l:'النقرات',v:K.clk},{l:OBJ[m.obj].cnp,v:K.conv}]):'<p class="muted small">سجّل الظهور والنقرات.</p>'}</div>`;
+  if(ac&&m.base){
+    const sp0=t.daily?t.daily*t.days:null,pct=sp0?Math.min(100,ac.spend/sp0*100):null;
+    h+=`<div class="card"><h3>الفعلي مقابل المتوقع (كل الفترة)</h3>${pct!=null?`<div class="hb"><span>صرف التيست</span><div class="meter"><i style="width:${pct}%"></i></div><b class="num">${money(ac.spend)} / ${money(sp0)}</b></div>`:''}<div class="tablewrap"><table><tr><th>المؤشر</th><th>المتوقع</th><th>الفعلي</th><th></th></tr>${cmpRow('تكلفة 1000 ظهور',m.base.cpm,ac.cpm,-1,x=>nf(r2(x)))}${cmpRow('نسبة النقر',m.base.ctr,ac.ctr,1,x=>nf(r2(x))+'%')}${cmpRow('تكلفة النقرة',m.base.cpc,ac.cpc,-1,x=>nf(r2(x)))}${cmpRow('نقرة ← '+cvName(m),m.base.cvr,ac.cvr,1,x=>nf(r2(x))+'%')}${cmpRow(costName(m),m.base.cost,ac.cost,-1,x=>nf(r2(x)))}${cmpRow('ROAS',m.base.roas,ac.roas,1,x=>nf(r2(x))+'x')}</table></div></div>`;
+  }
+  h+='</div>';
+  const GR=[['name','الحملة'],['adset','المجموعة'],['ad','الإعلان'],['product','المنتج'],['platform','المنصة'],['phase','المرحلة']],G=groupList(m,S.grp,rows),tot=K.spend||1;
+  h+=`<div class="card"><div class="row between"><h3>التفصيل حسب</h3><select data-sel="grp" aria-label="التفصيل" style="width:auto">${GR.map(([k,l])=>`<option value="${k}" ${k===S.grp?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div class="tablewrap"><table><tr><th>${GR.find(x=>x[0]===S.grp)[1]}</th><th>الصرف</th><th>حصته</th><th>${OBJ[m.obj].cnp}</th><th>${OBJ[m.obj].cost}</th><th>ROAS</th><th>القرار</th></tr>${G.map(g=>{const k2=kp(g.rows,m),lab=S.grp==='platform'?(PLNAME[g.name]||g.name):S.grp==='phase'?(g.name==='scale'?'اسكيل':'تيست'):g.name;return `<tr><td>${esc(lab)}</td><td class="num">${money(g.a.spend)}</td><td style="min-width:90px"><div class="meter"><i style="width:${Math.max(2,g.a.spend/tot*100)}%"></i></div></td><td class="num">${nf(Math.round(g.cv*10)/10)}</td><td class="num">${k2.cost?money(k2.cost):'—'}</td><td class="num">${k2.roas?nf(r2(k2.roas))+'x':'—'}</td><td>${pill(g.cls,g.v)}</td></tr>`}).join('')}</table></div>${S.grp!=='name'&&G.length===1&&G[0].name==='(غير محدد)'?'<p class="muted small">مفيش بيانات للتفصيل ده. اكتبه وانت بتسجّل النتيجة.</p>':''}</div>`;
+  return h;
+}
+
+/* ---------- actual results ---------- */
+function viewEntries(){
+  const m=model(),c=cur(),o=OBJ[m.obj],names=[...new Set(S.entries.map(e=>e.name).filter(Boolean))],P=ARR(curBrand().products),cms=CM().filter(x=>x.type!=='ratio'),convF=m.obj==='leads'?'leads':m.obj==='messages'?'messages':'sales';
+  const dl=(id,k)=>`<datalist id="${id}">${[...new Set(S.entries.map(e=>e[k]).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+  let h=`<div class="card"><h2>النتايج الفعلية</h2><p class="muted small">سجّل أرقام كل حملة (يوم أو فترة). لو عندك أكتر من مجموعة أو إعلان أو منتج، سجّل كل واحد في سطر لوحده.</p>
+   <div class="grid kp">${fld('e_date','التاريخ',today(),{type:'date'})}${fld('e_name','اسم الحملة',null,{list:'enames',ph:'مثال: تيست - فيديو UGC'})}${dl('enames','name')}${fld('e_adset','المجموعة (اختياري)',null,{list:'esets'})}${dl('esets','adset')}${fld('e_ad','الإعلان (اختياري)',null,{list:'eads'})}${dl('eads','ad')}${P.length?sel('e_product','المنتج (اختياري)',[['','—'],...P.map(p=>[p.name,p.name])],''):fld('e_product','المنتج (اختياري)',null,{list:'eprods'})}${dl('eprods','product')}${sel('e_phase','المرحلة',[['test','تيست'],['scale','اسكيل']],'test')}${sel('e_plat','المنصة',Object.entries(PLNAME),'meta')}</div>
+   <div class="grid kp">${fld('e_spend',`الصرف (${c})`,null,{type:'number'})}${fld('e_impressions','الظهور',null,{type:'number'})}${fld('e_clicks','النقرات',null,{type:'number'})}${fld('e_'+convF,o.cnp,null,{type:'number'})}${fld('e_revenue','الإيراد (اختياري)',null,{type:'number'})}${cms.map(x=>fld('e_cm_'+x.id,x.name+(x.unit?` (${x.unit})`:''),null,{type:'number'})).join('')}</div>
+   <div class="row"><button class="btn primary" data-act="addentry">+ سجّل النتيجة</button></div></div>`;
+  h+=metricsCard(m);
+  if(!S.entries.length)return h+'<div class="card empty"><p class="muted">مفيش نتايج مسجلة لسه.</p></div>';
+  h+=`<div class="card"><h3>السجل (${S.entries.length})</h3><div class="tablewrap"><table><tr><th>التاريخ</th><th>الحملة</th><th>المجموعة</th><th>الإعلان</th><th>المنتج</th><th>الصرف</th><th>${o.cnp}</th><th>التكلفة</th><th>ROAS</th><th></th></tr>${[...sortedEntries()].reverse().map(e=>{const a=agg([e]),cv=convOf(a,m.obj),k=kp([e],m);return `<tr><td>${esc(e.date)}</td><td>${esc(e.name)}</td><td>${esc(e.adset||'')}</td><td>${esc(e.ad||'')}</td><td>${esc(e.product||'')}</td><td class="num">${money(a.spend)}</td><td class="num">${nf(cv)}</td><td class="num">${k.cost?money(k.cost):'—'}</td><td class="num">${k.roas?nf(r2(k.roas))+'x':'—'}</td><td><button class="btn sm danger" data-act="delentry" data-id="${esc(e.id)}">${S.confirm==='ent:'+e.id?'تأكيد؟':'حذف'}</button></td></tr>`}).join('')}</table></div></div>`;
+  return h;
+}
+function metricsCard(m){
+  const cms=CM(),ty=S.inp.mt_type||'manual';
+  const fo=[...BASEF,...cms.filter(x=>x.type!=='ratio').map(x=>['cm:'+x.id,x.name])];
+  return `<div class="card"><h3>مؤشراتي المخصصة</h3><p class="muted small">ضيف أي مؤشر يهمك (مثلاً: رسائل واتساب، متابعين جداد، معدل الرد) وتظهر في حقول التسجيل وعلى لوحة القيادة. نوع "معادلة" بيحسب نسبة من رقمين تلقائيًا.</p>
+   ${cms.length?`<div class="tablewrap"><table><tr><th>المؤشر</th><th>النوع</th><th>الهدف</th><th></th></tr>${cms.map(x=>`<tr><td>${esc(x.name)}${x.unit?` (${esc(x.unit)})`:''}</td><td>${x.type==='ratio'?`معادلة: ${esc((fo.find(f=>f[0]===x.num)||[0,x.num])[1])} ÷ ${esc((fo.find(f=>f[0]===x.den)||[0,x.den])[1])}${num(x.mult)&&num(x.mult)!==1?' × '+nf(num(x.mult)):''}`:'يدوي ('+(x.agg==='avg'?'متوسط':x.agg==='last'?'آخر قيمة':'مجموع')+')'}</td><td class="num">${x.target!=null&&x.target!==''?nf(num(x.target)):'—'}</td><td><button class="btn sm danger" data-act="delmetric" data-id="${esc(x.id)}">${S.confirm==='mt:'+x.id?'تأكيد؟':'حذف'}</button></td></tr>`).join('')}</table></div>`:''}
+   <details ${cms.length&&!Object.keys(S.inp).some(k=>k.startsWith('mt_'))?'':'open'}><summary>+ مؤشر جديد</summary><div class="grid kp">${fld('mt_name','اسم المؤشر',null)}${sel('mt_type','النوع',[['manual','يدوي (أسجّله)'],['ratio','معادلة (نسبة بين رقمين)']],ty)}${fld('mt_unit','الوحدة (اختياري)',null,{ph:'% أو جنيه'})}${ty==='ratio'?sel('mt_num','البسط',fo,S.inp.mt_num||'spend')+sel('mt_den','المقام',fo,S.inp.mt_den||'clicks')+fld('mt_mult','× مضاعف',1,{type:'number',hint:'100 للنسبة المئوية'}):sel('mt_agg','التجميع',[['sum','مجموع'],['avg','متوسط'],['last','آخر قيمة']],'sum')}${sel('mt_dir','الأفضل',[['up','الأعلى أحسن'],['down','الأقل أحسن'],['none','محايد']],'up')}${fld('mt_target','هدف (اختياري)',null,{type:'number'})}</div><div class="row"><button class="btn" data-act="addmetric">+ ضيف المؤشر</button></div></details></div>`;
+}
+
 /* ---------- local mode ---------- */
 const LKEY='brand-desk-v3-local',LSEED='brand-desk-v3-seeded';
 function makeLocalDb(){
@@ -493,14 +660,19 @@ function seedDemo(L){
   const d=n=>{const x=new Date(Date.now()-n*864e5);return x.toISOString().slice(0,10)};
   const B='brands/demo-fashion',S0=L.store;
   const q=(t,w)=>({t,basis:w||'assumption'});
-  S0.set(B,{name:'مثال: متجر الأناقة',industry:'موضة وملابس',country:'مصر',currency:'جنيه',website:'',social:'',description:'متجر ملابس نسائية أونلاين، توصيل لكل المحافظات.',audience:'سيدات 22–40، بيشتروا من الموبايل.',notes:'براند مثال لتجربة الأداة.',createdAt:Date.now(),
-   plan:{ind:'موضة وملابس',plat:'meta',obj:'sales',src:'plan',fx:50,aov:1400,margin:45,cpm:180,ctr:1.5,cvr:2.2,daily:2500,days:7,sets:3,kill:2,sstart:2500,sstep:20,sint:3,sweeks:8,sdecay:8},
+  S0.set(B,{name:'مثال: متجر الأناقة',industry:'موضة وملابس',country:'مصر',currency:'جنيه',website:'',social:'',description:'متجر ملابس نسائية أونلاين، توصيل لكل المحافظات.',audience:'سيدات 22–40، بيشتروا من الموبايل.',notes:'براند مثال لتجربة الأداة.',createdAt:Date.now(),products:[{id:'p1',name:'فستان صيفي',price:1200,share:50},{id:'p2',name:'عباية',price:1800,share:30},{id:'p3',name:'طقم كاجوال',price:1100,share:20}],metrics:[{id:'m1',name:'محادثات واتساب',type:'manual',unit:'',agg:'sum',dir:'up',target:20},{id:'m2',name:'معدل إتمام الطلب',type:'ratio',num:'sales',den:'clicks',mult:100,unit:'%',dir:'up',target:2}],
+   plan:{ind:'موضة وملابس',plat:'meta',obj:'sales',src:'plan',fx:50,aov:1400,margin:45,cpm:180,ctr:1.5,cvr:2.2,budget:75000,bper:'month',days:7,sets:3,kill:2,sstart:2500,sstep:20,sint:3,sweeks:8,sdecay:8},
    analysis:{swot:{swot:{strengths:[q('منتج مرئي يناسب الفيديو القصير'),q('توصيل لكل المحافظات','data')],weaknesses:[q('مفيش محتوى UGC كفاية'),q('اعتماد على قناة إعلانية واحدة')],opportunities:[q('مواسم الأعياد والعروض'),q('إعادة استهداف زوار الموقع')],threats:[q('منافسة عالية على CPM'),q('حساسية السعر')]},tows:{so:['اعمل فيديوهات UGC للمنتجات الأكثر مبيعًا في المواسم'],wo:['اجمع تقييمات عملاء كمحتوى'],st:['ميّز الجودة والتوصيل في الإعلان'],wt:['ابدأ بميزانية تيست صغيرة وقواعد وقف واضحة']},key_insight:'فيديو UGC هو الزاوية الأوضح للتيست الأول. (مثال)'}}});
-  const E=(n,day,name,ph,sp,im,cl,sl,rv)=>S0.set(B+'/entries/e'+n,{date:d(day),name,phase:ph,platform:'meta',spend:sp,impressions:im,clicks:cl,leads:null,sales:sl,revenue:rv,createdAt:Date.now()+n});
-  E(1,8,'تيست - فيديو UGC','test',2200,12000,190,4,5600);E(2,7,'تيست - فيديو UGC','test',2400,13000,205,5,7000);E(3,6,'تيست - فيديو UGC','test',2500,13500,215,6,8400);
-  E(4,8,'تيست - صور منتج','test',2000,11000,130,1,1400);E(5,7,'تيست - صور منتج','test',2100,11500,140,2,2800);E(6,6,'تيست - صور منتج','test',2200,12000,150,2,2800);
-  E(7,7,'تيست - عرض خصم','test',1500,8000,120,0,0);E(8,6,'تيست - عرض خصم','test',1600,8200,125,1,1300);
-  E(9,1,'سكيل - فيديو UGC','scale',3000,16000,250,7,9800);
+  const E=(n,day,name,ph,sp,im,cl,sl,rv,adset,ad,product,wa)=>S0.set(B+'/entries/e'+n,{date:d(day),name,adset,ad,product,phase:ph,platform:'meta',spend:sp,impressions:im,clicks:cl,leads:null,messages:null,sales:sl,revenue:rv,cm:wa!=null?{m1:wa}:undefined,createdAt:Date.now()+n});
+  E(1,8,'تيست - فيديو UGC','test',2200,12000,190,4,5600,'جمهور واسع','فيديو 1','فستان صيفي',6);E(2,7,'تيست - فيديو UGC','test',2400,13000,205,5,7000,'جمهور واسع','فيديو 1','فستان صيفي',7);E(3,6,'تيست - فيديو UGC','test',2500,13500,215,6,8400,'جمهور واسع','فيديو 2','عباية',9);
+  E(4,8,'تيست - صور منتج','test',2000,11000,130,1,1400,'اهتمامات','صورة 1','فستان صيفي',3);E(5,7,'تيست - صور منتج','test',2100,11500,140,2,2800,'اهتمامات','صورة 1','طقم كاجوال',2);E(6,6,'تيست - صور منتج','test',2200,12000,150,2,2800,'اهتمامات','صورة 2','عباية',3);
+  E(7,7,'تيست - عرض خصم','test',1500,8000,120,0,0,'عملاء قدام','بانر خصم','طقم كاجوال',1);E(8,6,'تيست - عرض خصم','test',1600,8200,125,1,1300,'عملاء قدام','بانر خصم','طقم كاجوال',2);
+  E(9,1,'سكيل - فيديو UGC','scale',3000,16000,250,7,9800,'جمهور واسع','فيديو 1','فستان صيفي',10);
+  for(let k=0;k<4;k++){const day=5-k,u=1+k*.08;
+    E(20+k,day,'تيست - فيديو UGC','test',Math.round(2300*u),Math.round(12500*u),Math.round(200*u),4+(k%2),5600+k*700,'جمهور واسع','فيديو 1','فستان صيفي',6+k);
+    E(30+k,day,'تيست - صور منتج','test',Math.round(2000*u),Math.round(11000*u),Math.round(135*u),1+(k%2),1400+k*700,'اهتمامات','صورة 1','فستان صيفي',2+k);
+    if(k>=1)E(40+k,day-1<1?1:day,'تيست - عرض خصم','test',900,4500,60,0,0,'عملاء قدام','بانر خصم','طقم كاجوال',1)}
+  E(50,3,'سكيل - فيديو UGC','scale',3000,16000,255,6,8400,'جمهور واسع','فيديو 1','فستان صيفي',9);E(51,2,'سكيل - فيديو UGC','scale',3600,18500,290,8,11200,'جمهور واسع','فيديو 2','عباية',12);
   S0.set(B+'/competitors/c1',{name:'منافس مثال (غير حقيقي)',type:'مباشر',why:'مثال توضيحي.',confidence:'منخفضة',source:'user',createdAt:Date.now()});
   try{localStorage.setItem(LSEED,'1')}catch(e){}
   L.fire();
@@ -535,8 +707,8 @@ async function delBrand(){
 }
 async function savePlan(){
   const upd={};
-  Object.keys(S.inp).filter(k=>k.startsWith('p_')).forEach(k=>{const key=k.slice(2),v=S.inp[k];if(v===''||v==null)return;if(['ind','plat','obj','src'].includes(key))upd[key]=v;else{const n=num(v);if(n!=null)upd[key]=n}});
-  try{if(Object.keys(upd).length)await bref().update({plan:upd});clr('p_');S.err='';S.notice='اتحسب واتحفظ.'}catch(e){S.err='معرفتش أحفظ.'}
+  Object.keys(S.inp).filter(k=>k.startsWith('p_')).forEach(k=>{const key=k.slice(2),v=S.inp[k];if(v===''||v==null)return;if(['ind','plat','obj','src','bper'].includes(key))upd[key]=v;else{const n=num(v);if(n!=null)upd[key]=n}});
+  try{if(Object.keys(upd).length)await bref().update({plan:upd});if(S.inp.b_cur&&S.inp.b_cur!==cur())await bref().update({currency:S.inp.b_cur});clr('p_');clr('b_cur');S.err='';S.notice='اتحسب واتحفظ.'}catch(e){S.err='معرفتش أحفظ.'}
   go();
 }
 async function resetPlan(){
@@ -547,10 +719,34 @@ async function resetPlan(){
 async function addEntry(){
   const name=g('e_name'),spend=gn('e_spend');
   if(!name||spend==null){S.err='اكتب اسم الحملة والصرف.';return go()}
-  const d={date:g('e_date')||today(),name,phase:g('e_phase')||'test',platform:g('e_plat')||'meta'};
-  ['spend','impressions','clicks','leads','sales','revenue'].forEach(k=>d[k]=gn('e_'+k));
+  const d={date:g('e_date')||today(),name,adset:g('e_adset'),ad:g('e_ad'),product:g('e_product'),phase:g('e_phase')||'test',platform:g('e_plat')||'meta'};
+  ['spend','impressions','clicks','leads','messages','sales','revenue'].forEach(k=>d[k]=gn('e_'+k));
+  const cm={};CM().filter(x=>x.type!=='ratio').forEach(x=>{const v=gn('e_cm_'+x.id);if(v!=null)cm[x.id]=v});if(Object.keys(cm).length)d.cm=cm;
   try{await db.collection('brands/'+S.brandId+'/entries').doc().set({...d,createdAt:Date.now()});clr('e_');S.notice='اتسجلت النتيجة.';S.err=''}catch(e){S.err='معرفتش أسجل.'}
   go();
+}
+async function addProd(){
+  const n=g('pr_name'),p=gn('pr_price');if(!n||p==null){S.err='اكتب اسم المنتج وسعره.';return go()}
+  try{await bref().update({products:[...ARR((curBrand()||{}).products),{id:'p'+Date.now().toString(36),name:n,price:p,share:gn('pr_share')}]});clr('pr_');S.err=''}catch(e){S.err='معرفتش أضيف المنتج.'}go();
+}
+async function delProd(id){try{await bref().update({products:ARR((curBrand()||{}).products).filter(p=>p.id!==id)})}catch(e){S.err='معرفتش أحذف.'}go()}
+async function addMetric(){
+  const name=g('mt_name');if(!name){S.err='اكتب اسم المؤشر.';return go()}
+  const type=g('mt_type')||'manual',mt={id:'m'+Date.now().toString(36),name,type,unit:g('mt_unit'),dir:g('mt_dir')||'up',target:gn('mt_target')};
+  if(type==='ratio'){mt.num=g('mt_num')||'spend';mt.den=g('mt_den')||'clicks';mt.mult=gn('mt_mult')??1}else mt.agg=g('mt_agg')||'sum';
+  try{await bref().update({metrics:[...CM(),mt]});clr('mt_');S.err='';S.notice='اتضاف المؤشر.'}catch(e){S.err='معرفتش أضيف المؤشر.'}go();
+}
+async function delMetric(id){
+  if(S.confirm!=='mt:'+id){S.confirm='mt:'+id;return go()}
+  S.confirm=null;try{await bref().update({metrics:CM().filter(x=>x.id!==id)})}catch(e){S.err='معرفتش أحذف.'}go();
+}
+async function genPerf(){
+  await job('perf','بحلل الأداء…',async ctl=>{
+    const m=model(),K=kp(sortedEntries(),m),G=groupList(m,'name').map(g=>({name:g.name,spend:Math.round(g.a.spend),results:g.cv,decision:g.v}));
+    const o=await jcall(`${RULES}\nحلل أداء الحملات الإعلانية دي بالأرقام الفعلية بس.\n${ctx()}\nإجمالي: ${JSON.stringify({spend:Math.round(K.spend),results:K.conv,cost:K.cost&&Math.round(K.cost),roas:K.roas&&r2(K.roas),ctr:K.ctr&&r2(K.ctr),cvr:K.cvr&&r2(K.cvr)})}\nحسب الحملة: ${JSON.stringify(G)}\nالشكل: {"headline":"","wins":[""],"problems":[""],"actions":[{"do":"","why":"","priority":"عالية|متوسطة|منخفضة"}]}\nمتخترعش أرقام.`,ctl);
+    if(!o||!Array.isArray(o.actions))throw {code:'invalid_json'};
+    await bref().update({analysis:{...((curBrand()||{}).analysis||{}),perf:o}});S.notice='اتحلل الأداء.';
+  });
 }
 async function delDoc(path,key){
   if(S.confirm!==key){S.confirm=key;return go()}
@@ -620,13 +816,13 @@ async function importFile(file){
 document.addEventListener('input',e=>{const t=e.target;if(t.id&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t.type!=='file')S.inp[t.id]=t.value});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
-  if(!/^(delbrand|delentry|compdel)$/.test(a))S.confirm=null;
+  if(!/^(delbrand|delentry|compdel|delmetric)$/.test(a))S.confirm=null;
   switch(a){
    case'tab':S.tab=id;S.err='';S.notice='';go();window.scrollTo(0,0);break;
    case'newbrand':S.mode='new';S.err='';S.notice='';go();break;case'cancelnew':S.mode='';clr('b_');go();break;
    case'savebrand':saveBrand();break;case'delbrand':delBrand();break;
    case'saveplan':savePlan();break;case'resetplan':resetPlan();break;
-   case'addentry':addEntry();break;case'delentry':delDoc('brands/'+S.brandId+'/entries/'+id,'ent:'+id);break;
+   case'addentry':addEntry();break;case'addprod':addProd();break;case'delprod':delProd(id);break;case'addmetric':addMetric();break;case'delmetric':delMetric(id);break;case'genperf':genPerf();break;case'delentry':delDoc('brands/'+S.brandId+'/entries/'+id,'ent:'+id);break;
    case'compadd':addComp();break;case'compdel':delDoc('brands/'+S.brandId+'/competitors/'+id,'cmp:'+id);break;
    case'gen':gen(id);break;case'compfind':findComps();break;
    case'stop':if(S.busy&&S.busy.ctl)S.busy.ctl.abort();break;
@@ -637,7 +833,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='impFile'&&t.files&&t.files[0]){importFile(t.files[0]);return}
-  if(t.dataset&&t.dataset.sel==='brand'){S.mode='';selectBrand(t.value);S.tab='dash';go()}
+  const k=t.dataset&&t.dataset.sel;
+  if(k==='brand'){S.mode='';selectBrand(t.value);S.tab='dash';go()}
+  else if(k==='range'){S.range=t.value;go()}else if(k==='cmp'){S.cmp=t.value==='1';go()}else if(k==='msel'){S.msel=t.value;go()}else if(k==='grp'){S.grp=t.value;go()}
+  else if(t.id==='mt_type')go();
 });
 
 /* ---------- init ---------- */

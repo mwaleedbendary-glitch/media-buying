@@ -3,14 +3,19 @@ function seedDemo(L){
   const d=n=>{const x=new Date(Date.now()-n*864e5);return x.toISOString().slice(0,10)};
   const B='brands/demo-fashion',S0=L.store;
   const q=(t,w)=>({t,basis:w||'assumption'});
-  S0.set(B,{name:'مثال: متجر الأناقة',industry:'موضة وملابس',country:'مصر',currency:'جنيه',website:'',social:'',description:'متجر ملابس نسائية أونلاين، توصيل لكل المحافظات.',audience:'سيدات 22–40، بيشتروا من الموبايل.',notes:'براند مثال لتجربة الأداة.',createdAt:Date.now(),
-   plan:{ind:'موضة وملابس',plat:'meta',obj:'sales',src:'plan',fx:50,aov:1400,margin:45,cpm:180,ctr:1.5,cvr:2.2,daily:2500,days:7,sets:3,kill:2,sstart:2500,sstep:20,sint:3,sweeks:8,sdecay:8},
+  S0.set(B,{name:'مثال: متجر الأناقة',industry:'موضة وملابس',country:'مصر',currency:'جنيه',website:'',social:'',description:'متجر ملابس نسائية أونلاين، توصيل لكل المحافظات.',audience:'سيدات 22–40، بيشتروا من الموبايل.',notes:'براند مثال لتجربة الأداة.',createdAt:Date.now(),products:[{id:'p1',name:'فستان صيفي',price:1200,share:50},{id:'p2',name:'عباية',price:1800,share:30},{id:'p3',name:'طقم كاجوال',price:1100,share:20}],metrics:[{id:'m1',name:'محادثات واتساب',type:'manual',unit:'',agg:'sum',dir:'up',target:20},{id:'m2',name:'معدل إتمام الطلب',type:'ratio',num:'sales',den:'clicks',mult:100,unit:'%',dir:'up',target:2}],
+   plan:{ind:'موضة وملابس',plat:'meta',obj:'sales',src:'plan',fx:50,aov:1400,margin:45,cpm:180,ctr:1.5,cvr:2.2,budget:75000,bper:'month',days:7,sets:3,kill:2,sstart:2500,sstep:20,sint:3,sweeks:8,sdecay:8},
    analysis:{swot:{swot:{strengths:[q('منتج مرئي يناسب الفيديو القصير'),q('توصيل لكل المحافظات','data')],weaknesses:[q('مفيش محتوى UGC كفاية'),q('اعتماد على قناة إعلانية واحدة')],opportunities:[q('مواسم الأعياد والعروض'),q('إعادة استهداف زوار الموقع')],threats:[q('منافسة عالية على CPM'),q('حساسية السعر')]},tows:{so:['اعمل فيديوهات UGC للمنتجات الأكثر مبيعًا في المواسم'],wo:['اجمع تقييمات عملاء كمحتوى'],st:['ميّز الجودة والتوصيل في الإعلان'],wt:['ابدأ بميزانية تيست صغيرة وقواعد وقف واضحة']},key_insight:'فيديو UGC هو الزاوية الأوضح للتيست الأول. (مثال)'}}});
-  const E=(n,day,name,ph,sp,im,cl,sl,rv)=>S0.set(B+'/entries/e'+n,{date:d(day),name,phase:ph,platform:'meta',spend:sp,impressions:im,clicks:cl,leads:null,sales:sl,revenue:rv,createdAt:Date.now()+n});
-  E(1,8,'تيست - فيديو UGC','test',2200,12000,190,4,5600);E(2,7,'تيست - فيديو UGC','test',2400,13000,205,5,7000);E(3,6,'تيست - فيديو UGC','test',2500,13500,215,6,8400);
-  E(4,8,'تيست - صور منتج','test',2000,11000,130,1,1400);E(5,7,'تيست - صور منتج','test',2100,11500,140,2,2800);E(6,6,'تيست - صور منتج','test',2200,12000,150,2,2800);
-  E(7,7,'تيست - عرض خصم','test',1500,8000,120,0,0);E(8,6,'تيست - عرض خصم','test',1600,8200,125,1,1300);
-  E(9,1,'سكيل - فيديو UGC','scale',3000,16000,250,7,9800);
+  const E=(n,day,name,ph,sp,im,cl,sl,rv,adset,ad,product,wa)=>S0.set(B+'/entries/e'+n,{date:d(day),name,adset,ad,product,phase:ph,platform:'meta',spend:sp,impressions:im,clicks:cl,leads:null,messages:null,sales:sl,revenue:rv,cm:wa!=null?{m1:wa}:undefined,createdAt:Date.now()+n});
+  E(1,8,'تيست - فيديو UGC','test',2200,12000,190,4,5600,'جمهور واسع','فيديو 1','فستان صيفي',6);E(2,7,'تيست - فيديو UGC','test',2400,13000,205,5,7000,'جمهور واسع','فيديو 1','فستان صيفي',7);E(3,6,'تيست - فيديو UGC','test',2500,13500,215,6,8400,'جمهور واسع','فيديو 2','عباية',9);
+  E(4,8,'تيست - صور منتج','test',2000,11000,130,1,1400,'اهتمامات','صورة 1','فستان صيفي',3);E(5,7,'تيست - صور منتج','test',2100,11500,140,2,2800,'اهتمامات','صورة 1','طقم كاجوال',2);E(6,6,'تيست - صور منتج','test',2200,12000,150,2,2800,'اهتمامات','صورة 2','عباية',3);
+  E(7,7,'تيست - عرض خصم','test',1500,8000,120,0,0,'عملاء قدام','بانر خصم','طقم كاجوال',1);E(8,6,'تيست - عرض خصم','test',1600,8200,125,1,1300,'عملاء قدام','بانر خصم','طقم كاجوال',2);
+  E(9,1,'سكيل - فيديو UGC','scale',3000,16000,250,7,9800,'جمهور واسع','فيديو 1','فستان صيفي',10);
+  for(let k=0;k<4;k++){const day=5-k,u=1+k*.08;
+    E(20+k,day,'تيست - فيديو UGC','test',Math.round(2300*u),Math.round(12500*u),Math.round(200*u),4+(k%2),5600+k*700,'جمهور واسع','فيديو 1','فستان صيفي',6+k);
+    E(30+k,day,'تيست - صور منتج','test',Math.round(2000*u),Math.round(11000*u),Math.round(135*u),1+(k%2),1400+k*700,'اهتمامات','صورة 1','فستان صيفي',2+k);
+    if(k>=1)E(40+k,day-1<1?1:day,'تيست - عرض خصم','test',900,4500,60,0,0,'عملاء قدام','بانر خصم','طقم كاجوال',1)}
+  E(50,3,'سكيل - فيديو UGC','scale',3000,16000,255,6,8400,'جمهور واسع','فيديو 1','فستان صيفي',9);E(51,2,'سكيل - فيديو UGC','scale',3600,18500,290,8,11200,'جمهور واسع','فيديو 2','عباية',12);
   S0.set(B+'/competitors/c1',{name:'منافس مثال (غير حقيقي)',type:'مباشر',why:'مثال توضيحي.',confidence:'منخفضة',source:'user',createdAt:Date.now()});
   try{localStorage.setItem(LSEED,'1')}catch(e){}
   L.fire();
@@ -45,8 +50,8 @@ async function delBrand(){
 }
 async function savePlan(){
   const upd={};
-  Object.keys(S.inp).filter(k=>k.startsWith('p_')).forEach(k=>{const key=k.slice(2),v=S.inp[k];if(v===''||v==null)return;if(['ind','plat','obj','src'].includes(key))upd[key]=v;else{const n=num(v);if(n!=null)upd[key]=n}});
-  try{if(Object.keys(upd).length)await bref().update({plan:upd});clr('p_');S.err='';S.notice='اتحسب واتحفظ.'}catch(e){S.err='معرفتش أحفظ.'}
+  Object.keys(S.inp).filter(k=>k.startsWith('p_')).forEach(k=>{const key=k.slice(2),v=S.inp[k];if(v===''||v==null)return;if(['ind','plat','obj','src','bper'].includes(key))upd[key]=v;else{const n=num(v);if(n!=null)upd[key]=n}});
+  try{if(Object.keys(upd).length)await bref().update({plan:upd});if(S.inp.b_cur&&S.inp.b_cur!==cur())await bref().update({currency:S.inp.b_cur});clr('p_');clr('b_cur');S.err='';S.notice='اتحسب واتحفظ.'}catch(e){S.err='معرفتش أحفظ.'}
   go();
 }
 async function resetPlan(){
@@ -57,10 +62,34 @@ async function resetPlan(){
 async function addEntry(){
   const name=g('e_name'),spend=gn('e_spend');
   if(!name||spend==null){S.err='اكتب اسم الحملة والصرف.';return go()}
-  const d={date:g('e_date')||today(),name,phase:g('e_phase')||'test',platform:g('e_plat')||'meta'};
-  ['spend','impressions','clicks','leads','sales','revenue'].forEach(k=>d[k]=gn('e_'+k));
+  const d={date:g('e_date')||today(),name,adset:g('e_adset'),ad:g('e_ad'),product:g('e_product'),phase:g('e_phase')||'test',platform:g('e_plat')||'meta'};
+  ['spend','impressions','clicks','leads','messages','sales','revenue'].forEach(k=>d[k]=gn('e_'+k));
+  const cm={};CM().filter(x=>x.type!=='ratio').forEach(x=>{const v=gn('e_cm_'+x.id);if(v!=null)cm[x.id]=v});if(Object.keys(cm).length)d.cm=cm;
   try{await db.collection('brands/'+S.brandId+'/entries').doc().set({...d,createdAt:Date.now()});clr('e_');S.notice='اتسجلت النتيجة.';S.err=''}catch(e){S.err='معرفتش أسجل.'}
   go();
+}
+async function addProd(){
+  const n=g('pr_name'),p=gn('pr_price');if(!n||p==null){S.err='اكتب اسم المنتج وسعره.';return go()}
+  try{await bref().update({products:[...ARR((curBrand()||{}).products),{id:'p'+Date.now().toString(36),name:n,price:p,share:gn('pr_share')}]});clr('pr_');S.err=''}catch(e){S.err='معرفتش أضيف المنتج.'}go();
+}
+async function delProd(id){try{await bref().update({products:ARR((curBrand()||{}).products).filter(p=>p.id!==id)})}catch(e){S.err='معرفتش أحذف.'}go()}
+async function addMetric(){
+  const name=g('mt_name');if(!name){S.err='اكتب اسم المؤشر.';return go()}
+  const type=g('mt_type')||'manual',mt={id:'m'+Date.now().toString(36),name,type,unit:g('mt_unit'),dir:g('mt_dir')||'up',target:gn('mt_target')};
+  if(type==='ratio'){mt.num=g('mt_num')||'spend';mt.den=g('mt_den')||'clicks';mt.mult=gn('mt_mult')??1}else mt.agg=g('mt_agg')||'sum';
+  try{await bref().update({metrics:[...CM(),mt]});clr('mt_');S.err='';S.notice='اتضاف المؤشر.'}catch(e){S.err='معرفتش أضيف المؤشر.'}go();
+}
+async function delMetric(id){
+  if(S.confirm!=='mt:'+id){S.confirm='mt:'+id;return go()}
+  S.confirm=null;try{await bref().update({metrics:CM().filter(x=>x.id!==id)})}catch(e){S.err='معرفتش أحذف.'}go();
+}
+async function genPerf(){
+  await job('perf','بحلل الأداء…',async ctl=>{
+    const m=model(),K=kp(sortedEntries(),m),G=groupList(m,'name').map(g=>({name:g.name,spend:Math.round(g.a.spend),results:g.cv,decision:g.v}));
+    const o=await jcall(`${RULES}\nحلل أداء الحملات الإعلانية دي بالأرقام الفعلية بس.\n${ctx()}\nإجمالي: ${JSON.stringify({spend:Math.round(K.spend),results:K.conv,cost:K.cost&&Math.round(K.cost),roas:K.roas&&r2(K.roas),ctr:K.ctr&&r2(K.ctr),cvr:K.cvr&&r2(K.cvr)})}\nحسب الحملة: ${JSON.stringify(G)}\nالشكل: {"headline":"","wins":[""],"problems":[""],"actions":[{"do":"","why":"","priority":"عالية|متوسطة|منخفضة"}]}\nمتخترعش أرقام.`,ctl);
+    if(!o||!Array.isArray(o.actions))throw {code:'invalid_json'};
+    await bref().update({analysis:{...((curBrand()||{}).analysis||{}),perf:o}});S.notice='اتحلل الأداء.';
+  });
 }
 async function delDoc(path,key){
   if(S.confirm!==key){S.confirm=key;return go()}
@@ -130,13 +159,13 @@ async function importFile(file){
 document.addEventListener('input',e=>{const t=e.target;if(t.id&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t.type!=='file')S.inp[t.id]=t.value});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
-  if(!/^(delbrand|delentry|compdel)$/.test(a))S.confirm=null;
+  if(!/^(delbrand|delentry|compdel|delmetric)$/.test(a))S.confirm=null;
   switch(a){
    case'tab':S.tab=id;S.err='';S.notice='';go();window.scrollTo(0,0);break;
    case'newbrand':S.mode='new';S.err='';S.notice='';go();break;case'cancelnew':S.mode='';clr('b_');go();break;
    case'savebrand':saveBrand();break;case'delbrand':delBrand();break;
    case'saveplan':savePlan();break;case'resetplan':resetPlan();break;
-   case'addentry':addEntry();break;case'delentry':delDoc('brands/'+S.brandId+'/entries/'+id,'ent:'+id);break;
+   case'addentry':addEntry();break;case'addprod':addProd();break;case'delprod':delProd(id);break;case'addmetric':addMetric();break;case'delmetric':delMetric(id);break;case'genperf':genPerf();break;case'delentry':delDoc('brands/'+S.brandId+'/entries/'+id,'ent:'+id);break;
    case'compadd':addComp();break;case'compdel':delDoc('brands/'+S.brandId+'/competitors/'+id,'cmp:'+id);break;
    case'gen':gen(id);break;case'compfind':findComps();break;
    case'stop':if(S.busy&&S.busy.ctl)S.busy.ctl.abort();break;
@@ -147,7 +176,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='impFile'&&t.files&&t.files[0]){importFile(t.files[0]);return}
-  if(t.dataset&&t.dataset.sel==='brand'){S.mode='';selectBrand(t.value);S.tab='dash';go()}
+  const k=t.dataset&&t.dataset.sel;
+  if(k==='brand'){S.mode='';selectBrand(t.value);S.tab='dash';go()}
+  else if(k==='range'){S.range=t.value;go()}else if(k==='cmp'){S.cmp=t.value==='1';go()}else if(k==='msel'){S.msel=t.value;go()}else if(k==='grp'){S.grp=t.value;go()}
+  else if(t.id==='mt_type')go();
 });
 
 /* ---------- init ---------- */
