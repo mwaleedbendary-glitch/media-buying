@@ -114,6 +114,13 @@ ul.tight{margin:0;padding-inline-start:1.2rem;display:flex;flex-direction:column
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 details>summary{cursor:pointer;font-weight:500}
 footer{font-size:.8rem;color:var(--muted)}
+
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);text-align:start;font:inherit;color:inherit;cursor:pointer}
+.step b{display:block}.step.on{border-color:var(--accent);background:var(--accent-soft)}.step.done{border-color:var(--good)}
+.vs{display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.prio{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.prio:last-child{border:0}
+.prio i{font-style:normal;font-weight:700;color:var(--accent);min-width:1.4em}
 </style>
 <div id="app" class="wrap" dir="rtl" lang="ar"></div>
 <script>
@@ -128,80 +135,25 @@ const today=()=>new Date().toISOString().slice(0,10);
 const nf=n=>n==null||isNaN(n)?'—':new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(n);
 const nfc=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1});
 const cmpn=n=>n==null||isNaN(n)?'—':(Math.abs(n)>=10000?nfc.format(n):nf(n));
-const lines=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const num=v=>(v===''||v==null||isNaN(+v))?null:+v;
-const div=(a,b,m)=>(a==null||b==null||b===0)?null:a/b*(m||1);
-
-const PLAT=[['facebook','فيسبوك'],['instagram','إنستجرام'],['tiktok','تيك توك'],['youtube','يوتيوب'],['linkedin','لينكدإن'],['x','X (تويتر)'],['other','منصة / رابط تاني']];
+const r2=x=>x==null||isNaN(x)?null:Math.round(x*100)/100;
+const money=x=>x==null||isNaN(x)?'—':cmpn(Math.round(x));
+const ERR={not_granted:'لازم توافق إن الأداة تستخدم Claude من حسابك.',rate_limited:'الطلبات كترت أو وصلت لحد الاستخدام. استنى شوية وجرّب تاني.',invalid_json:'الرد جه بشكل مش مفهوم. جرّب تاني.'};
 const INDUSTRIES=['مطاعم وكافيهات','موضة وملابس','تجميل وعناية','عقارات','تعليم وكورسات','صحة وعيادات','تجارة إلكترونية','خدمات B2B','سياحة وسفر','تكنولوجيا وSaaS','سيارات','أغذية ومشروبات','لياقة وجيم'];
-const ERR={not_granted:'لازم توافق إن الأداة تستخدم Claude من حسابك.',rate_limited:'الطلبات كترت أو وصلت لحد الاستخدام. استنى شوية وجرّب تاني.',invalid_json:'الرد رجع ناقص أو بصيغة مش مقروءة. اضغط تاني.',upstream_error:'حصلت مشكلة اتصال. جرّب تاني.',refused:'Claude رفض الطلب بالمدخلات دي. عدّلها وجرّب.',sampling_disabled:'Claude مش متاح على الحساب ده.',prompt_too_large:'البيانات كبيرة زيادة. قلّل النصوص الملصوقة.',session_expired:'الجلسة خلصت. سجّل دخول تاني.',images_unavailable:'رفع الصور مش متاح هنا.',image_rejected:'الصورة مش مقبولة. جرّب صورة تانية.',cancelled:''};
+/* [CPM بالدولار, CTR %, نقرة>بيع %, نقرة>ليد %] افتراضات عامة للسوق، مش بيانات حية */
+const FCP_DEF=[3.5,1.2,2,10];
+const FCP={'مطاعم وكافيهات':[2.5,1.6,3,12],'موضة وملابس':[4,1.3,1.8,8],'تجميل وعناية':[4,1.2,1.8,9],'عقارات':[5,.9,.3,4],'تعليم وكورسات':[3.5,1.1,1,8],'صحة وعيادات':[4,1,1,10],'تجارة إلكترونية':[4,1.1,1.5,8],'خدمات B2B':[8,.6,.5,5],'سياحة وسفر':[4.5,1,.8,6],'تكنولوجيا وSaaS':[7,.7,.8,6],'سيارات':[5,.8,.2,3],'أغذية ومشروبات':[3,1.3,2.2,10],'لياقة وجيم':[3.5,1.2,1.5,9]};
+const FCPL=[['meta','ميتا (فيسبوك / إنستجرام)',1,1,1],['tiktok','تيك توك',.6,.8,.6],['youtube','يوتيوب',.8,.5,.7],['linkedin','لينكدإن',6,.5,.8]];
+const PLNAME={meta:'ميتا',tiktok:'تيك توك',youtube:'يوتيوب',linkedin:'لينكدإن',google:'جوجل',snapchat:'سناب',other:'تانية'};
+const FCSC=[['متحفظ',1.25,.8,.8,'warn'],['أساسي',1,1,1,'info'],['متفائل',.85,1.2,1.2,'good']];
 
-const S={brands:[],snaps:[],comps:[],tasks:[],camps:[],brandId:null,tab:'dash',sub:'core',tsub:'adcopy',snapId:null,
- editSnap:null,editComp:null,editCamp:null,mode:'',busy:null,stream:'',err:'',notice:'',loaded:false,nodb:false,slow:false,
- cmpBase:null,metric:'d.followers',pending:false,forceRender:false,confirm:null,hasSample:true,canImg:false,inp:{},shotBusy:false,local:false};
-let LOCAL=null;
-let db=null,sample=null,downloads=null,unsubs=[];
-
+const S={brands:[],entries:[],comps:[],brandId:null,tab:'dash',mode:'',busy:null,err:'',notice:'',loaded:false,nodb:false,slow:false,pending:false,forceRender:false,confirm:null,hasSample:true,inp:{},local:false};
+let LOCAL=null,db=null,sample=null,downloads=null,unsubs=[];
 const curBrand=()=>S.brands.find(b=>b.id===S.brandId)||null;
-const sortedSnaps=()=>[...S.snaps].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.createdAt||0)-(b.createdAt||0));
-const snapById=id=>S.snaps.find(s=>s.id===id)||null;
-const prevOf=s=>{const l=sortedSnaps();const i=l.findIndex(x=>x.id===(s&&s.id));return i>0?l[i-1]:null};
 const cur=()=>(curBrand()||{}).currency||'جنيه';
+const sortedEntries=()=>[...S.entries].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.createdAt||0)-(b.createdAt||0));
 
-/* ---------- metrics ---------- */
-function calc(o){
-  const sp=num(o.spend),im=num(o.impressions),cl=num(o.clicks),ld=num(o.leads),sl=num(o.sales),rv=num(o.revenue);
-  return {ctr:div(cl,im,100),cpc:div(sp,cl),cpm:div(sp,im,1000),cpl:div(sp,ld),cpa:div(sp,sl),roas:div(rv,sp),conv:div(sl,ld,100),aov:div(rv,sl)};
-}
-const sumF=s=>{const v=PLAT.slice(0,6).map(([k])=>num((s.followers||{})[k])).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0):null};
-const METRICS=[
- {k:'d.followers',l:'إجمالي المتابعين',fn:sumF},
- {k:'eng',l:'نسبة التفاعل',f:'pct'},{k:'reach',l:'الوصول'},{k:'impressions',l:'مرات الظهور'},{k:'clicks',l:'النقرات'},
- {k:'visits',l:'زيارات الموقع'},{k:'leads',l:'ليدز / رسائل'},{k:'sales',l:'طلبات / مبيعات'},{k:'revenue',l:'الإيراد',f:'money'},
- {k:'spend',l:'الصرف الإعلاني',f:'money',neutral:1},{k:'posts',l:'عدد البوستات',neutral:1},
- {k:'d.ctr',l:'CTR',f:'pct',fn:s=>calc(s).ctr},{k:'d.cpc',l:'CPC',f:'money',inv:1,fn:s=>calc(s).cpc},
- {k:'d.cpm',l:'CPM',f:'money',inv:1,fn:s=>calc(s).cpm},{k:'d.cpl',l:'تكلفة الليد CPL',f:'money',inv:1,fn:s=>calc(s).cpl},
- {k:'d.cpa',l:'تكلفة الطلب CPA',f:'money',inv:1,fn:s=>calc(s).cpa},{k:'d.roas',l:'ROAS',f:'x',fn:s=>calc(s).roas},
- {k:'d.conv',l:'تحويل ليد لبيع',f:'pct',fn:s=>calc(s).conv},{k:'d.aov',l:'متوسط قيمة الطلب',f:'money',fn:s=>calc(s).aov},
- ...PLAT.slice(0,6).map(([k,l])=>({k:'f.'+k,l:'متابعين '+l}))
-];
-const MM={};METRICS.forEach(m=>MM[m.k]=m);
-function getM(s,k){
-  if(!s)return null;const m=MM[k];
-  if(m&&m.fn){const v=m.fn(s);return v==null||!isFinite(v)?null:v}
-  return k.startsWith('f.')?num((s.followers||{})[k.slice(2)]):num(s[k]);
-}
-function fmtV(m,v){
-  if(v==null)return '—';
-  if(m.f==='pct')return nf(v)+'%';if(m.f==='x')return nf(v)+'x';
-  if(m.f==='money')return cmpn(v)+' '+cur();return cmpn(v);
-}
-const pct=(c,p)=>(c==null||p==null||p===0)?null:((c-p)/Math.abs(p))*100;
-function delta(c,p,m){
-  const d=pct(c,p);if(d==null)return '<span class="flatc">—</span>';
-  let cl=d>=0?'up':'down';if(m&&m.inv)cl=d>=0?'down':'up';if(m&&m.neutral)cl='flatc';
-  return `<span class="${cl}">${d>=0?'▲':'▼'} ${nf(Math.abs(d))}%</span>`;
-}
-
-/* ---------- small renderers ---------- */
-function md(t){
-  const L=esc(t).split('\n');let out='',list=null,tbl=[];
-  const inl=s=>s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`(.+?)`/g,'<code>$1</code>');
-  const fl=()=>{if(list){out+=`</${list}>`;list=null}};
-  const ft=()=>{if(!tbl.length)return;const rows=tbl.filter(r=>!/^\|?\s*:?-{2,}/.test(r.trim()));
-    const cells=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>inl(c.trim()));
-    let h='<div class="tablewrap"><table>';rows.forEach((r,i)=>{const c=cells(r);h+='<tr>'+c.map(x=>i?`<td>${x}</td>`:`<th>${x}</th>`).join('')+'</tr>'});
-    out+=h+'</table></div>';tbl=[]};
-  for(const raw of L){const l=raw.trimEnd();
-    if(/^\s*\|/.test(l)){fl();tbl.push(l);continue}else ft();
-    let m;
-    if((m=l.match(/^(#{1,4})\s+(.*)/))){fl();const n=Math.min(m[1].length+1,4);out+=`<h${n}>${inl(m[2])}</h${n}>`}
-    else if((m=l.match(/^\s*[-*•]\s+(.*)/))){if(list!=='ul'){fl();out+='<ul>';list='ul'}out+=`<li>${inl(m[1])}</li>`}
-    else if((m=l.match(/^\s*\d+[.)]\s+(.*)/))){if(list!=='ol'){fl();out+='<ol>';list='ol'}out+=`<li>${inl(m[1])}</li>`}
-    else if(!l.trim()){fl()}else{fl();out+=`<p>${inl(l)}</p>`}
-  }
-  fl();ft();return out;
-}
+/* ---------- form helpers ---------- */
 function fld(id,label,val,o){o=o||{};
   const v=esc(S.inp[id]!==undefined?S.inp[id]:(val==null?'':val));
   const ctl=o.area?`<textarea id="${id}" placeholder="${esc(o.ph||'')}">${v}</textarea>`
@@ -215,33 +167,13 @@ function sel(id,label,opts,def){
 const g=id=>(($('#'+id)||{}).value||'').trim();
 const gn=id=>num(g(id));
 const clr=p=>{Object.keys(S.inp).forEach(k=>{if(k.startsWith(p))delete S.inp[k]})};
-const itemText=i=>typeof i==='string'?i:(i&&(i.t||i.text||i.point||i.action||STR(i)))||'';
-function list(a){a=ARR(a);return a.length?`<ul class="tight">${a.map(x=>`<li>${esc(itemText(x))}${x&&x.basis==='assumption'?' <span class="chip">افتراض</span>':''}</li>`).join('')}</ul>`:'<span class="muted small">—</span>'}
-function pillFor(p){return ({'عالية':'bad','متوسطة':'warn','منخفضة':'good'})[p]||'info'}
-function copyText(t){
-  const fb=()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove()};
-  try{navigator.clipboard.writeText(t).catch(fb)}catch(e){fb()}
-  S.notice='اتنسخ.';go();
-}
+const pill=(c,t)=>`<span class="pill ${c}">${esc(t)}</span>`;
+const kpi=(l,v,s)=>`<div class="kpi"><span class="muted small">${esc(l)}</span><b>${v}</b>${s?`<span class="muted small">${s}</span>`:''}</div>`;
 
 /* ---------- charts ---------- */
-function spark(vals){
-  const v=vals.filter(x=>x!=null);if(v.length<2)return '';
-  const W=100,H=30,mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1;
-  const pts=vals.map((x,i)=>x==null?null:[2+i*(W-4)/(vals.length-1),H-3-((x-mn)/rg)*(H-8)]).filter(Boolean);
-  const l=pts[pts.length-1];
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}"/><circle cx="${l[0]}" cy="${l[1]}" r="2.5"/></svg>`;
-}
-function ring(v,label){
-  v=num(v);const r=62,c=2*Math.PI*r;
-  if(v==null)return `<svg class="ring" viewBox="0 0 160 160" role="img" aria-label="${esc(label)}"><circle class="bgc" cx="80" cy="80" r="${r}" fill="none" stroke-width="14"/><text x="80" y="86" text-anchor="middle" font-size="16" style="fill:var(--muted)">غير متاح</text></svg><span class="muted small ringcap">${esc(label)}</span>`;
-  v=Math.max(0,Math.min(10,v));const col=v>=7?'var(--good)':v>=4?'var(--warn)':'var(--bad)';
-  return `<svg class="ring" viewBox="0 0 160 160" role="img" aria-label="${esc(label)} ${v} من 10"><circle class="bgc" cx="80" cy="80" r="${r}" fill="none" stroke-width="14"/><circle cx="80" cy="80" r="${r}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(v/10)*c} ${c}" transform="rotate(-90 80 80)"/><text x="80" y="88" text-anchor="middle" font-size="36" font-weight="600">${nf(v)}</text><text x="80" y="108" text-anchor="middle" font-size="12" style="fill:var(--muted)">من 10</text></svg><span class="muted small ringcap">${esc(label)}</span>`;
-}
-function bar10(v){v=num(v);if(v==null)return '<div class="meter"></div>';const c=v>=7?'good':v>=4?'warn':'bad';return `<div class="meter ${c}"><i style="width:${Math.max(0,Math.min(10,v))*10}%"></i></div>`}
 function lineChart(pts,label){
   const v=pts.filter(p=>p.v!=null);
-  if(v.length<2)return `<p class="muted small">محتاج فترتين على الأقل فيهم رقم "${esc(label)}" عشان يتعمل الرسم.</p>`;
+  if(v.length<2)return `<p class="muted small">محتاج نقطتين على الأقل فيهم رقم "${esc(label)}" عشان يتعمل الرسم.</p>`;
   const W=640,H=220,P={l:52,r:16,t:16,b:36};
   const mn=Math.min(...v.map(p=>p.v)),mx=Math.max(...v.map(p=>p.v)),rg=(mx-mn)||1;
   const X=i=>P.l+(i*(W-P.l-P.r))/(pts.length-1),Y=y=>P.t+(1-(y-mn)/rg)*(H-P.t-P.b);
@@ -251,25 +183,266 @@ function lineChart(pts,label){
   const xl=pts.map((p,i)=>`<text x="${X(i)}" y="${H-12}" text-anchor="middle">${esc((p.label||'').slice(0,12))}</text>`).join('');
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="تطور ${esc(label)}">${gl}<polyline class="ln" points="${path}"/>${dots}${xl}</svg>`;
 }
-function funnel(s){
-  const st=[['الوصول','reach'],['الزيارات','visits'],['الليدز','leads'],['المبيعات','sales']].map(([l,k])=>({l,v:num(s[k])})).filter(x=>x.v!=null&&x.v>0);
-  if(st.length<2)return '<p class="muted small">سجّل رقمين على الأقل من (الوصول، الزيارات، الليدز، المبيعات) عشان يظهر القمع.</p>';
-  const mx=Math.max(...st.map(x=>x.v));
-  return `<div class="funnel">${st.map((x,i)=>{const w=Math.max(6,100*Math.log10(x.v+1)/Math.log10(mx+1));const cv=i?div(x.v,st[i-1].v,100):null;
-   return `<div class="fstep"><span>${x.l}</span><div class="fbar"><i style="width:${w}%"></i></div><span class="num">${cmpn(x.v)}</span></div>${cv!=null?`<div class="fcv">↓ ${nf(cv)}% من المرحلة اللي فوقها</div>`:''}`}).join('')}</div><p class="muted small">أطوال الأعمدة بمقياس لوغاريتمي عشان الفروق الكبيرة تتشاف.</p>`;
-}
 const go=()=>{S.forceRender=true;render()};
 
+/* ---------- model: forecast from zero ---------- */
+const agg=rows=>{const s=k=>rows.reduce((a,e)=>a+(num(e[k])||0),0);return {spend:s('spend'),imp:s('impressions'),clk:s('clicks'),leads:s('leads'),sales:s('sales'),rev:s('revenue'),n:rows.length}};
+const PL=()=>(curBrand()||{}).plan||{};
+const pvn=k=>{const t=num(S.inp['p_'+k]);return t!=null?t:num(PL()[k])};
+const pvs=(k,d)=>{const t=S.inp['p_'+k];if(t!==undefined&&t!=='')return t;const v=PL()[k];return v!=null&&v!==''?v:d};
+function model(){
+  const b=curBrand()||{};
+  const ind=pvs('ind',INDUSTRIES.includes(b.industry)?b.industry:'عام'),plat=pvs('plat','meta'),obj=pvs('obj','sales'),src=pvs('src','plan');
+  const fx=pvn('fx')??(/دولار|usd/i.test(cur())?1:null);
+  const A=agg(S.entries),cv=obj==='leads'?A.leads:A.sales;
+  const H=(src==='hist'&&A.spend>0&&A.imp>0&&A.clk>0)?{cpm:A.spend/A.imp*1000,ctr:A.clk/A.imp*100,cvr:cv?cv/A.clk*100:null,aov:A.sales&&A.rev?A.rev/A.sales:null,close:A.leads&&A.sales?A.sales/A.leads*100:null}:{};
+  const P=FCP[ind]||FCP_DEF,pm=FCPL.find(x=>x[0]===plat)||FCPL[0];
+  const pre={cpm:fx?P[0]*pm[2]*fx:null,ctr:P[1]*pm[3],cvr:(obj==='leads'?P[3]:P[2])*pm[4],close:20};
+  const pick=k=>{const t=pvn(k);if(t!=null)return [t,'أدخلته'];if(H[k]!=null)return [r2(H[k]),'من نتايجك'];if(pre[k]!=null)return [r2(pre[k]),'افتراض المجال'];return [null,'']};
+  const f={};['cpm','ctr','cvr','close','aov'].forEach(k=>f[k]=pick(k));
+  const margin=pvn('margin')??40;
+  const m={ind,plat,obj,src,fx,f,margin,A,sc:[]};
+  const uv=obj==='sales'?f.aov[0]:(f.aov[0]&&f.close[0]?f.aov[0]*f.close[0]/100:null);
+  m.uv=uv;m.beCost=uv?uv*margin/100:null;m.beRoas=margin?100/margin:null;
+  const [cpm,ctr,cvr]=[f.cpm[0],f.ctr[0],f.cvr[0]];
+  if(cpm&&ctr&&cvr)m.sc=FCSC.map(([l,a,b2,c,cls])=>{const s={l,cls,cpm:cpm*a,ctr:ctr*b2,cvr:cvr*c};s.cpc=s.cpm/(10*s.ctr);s.cost=s.cpc/(s.cvr/100);s.roas=uv?uv/s.cost:null;return s});
+  m.base=m.sc[1]||null;
+  return m;
+}
+const cvName=m=>m.obj==='leads'?'ليد':'طلب';
+const costName=m=>m.obj==='leads'?'CPL':'CPA';
+function modelInputs(m){
+  const F=m.f,o=(k,l,h)=>fld('p_'+k,l,F[k][0],{type:'number',hint:F[k][1]||h});
+  return `<div class="grid kp">${sel('p_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('p_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('p_obj','هدف الحملة',[['sales','مبيعات / طلبات'],['leads','ليدز / رسائل']],m.obj)}${sel('p_src','مصدر التوقع',[['plan','توقع من الصفر (متوسطات المجال)'],['hist','من نتايجي الفعلية']],m.src)}${/دولار|usd/i.test(cur())?'':fld('p_fx',`سعر الدولار (${cur()})`,m.fx,{type:'number',hint:'لتحويل متوسطات المجال'})}</div>
+  <div class="grid kp">${o('aov','متوسط قيمة الطلب')}${fld('p_margin','هامش الربح %',m.margin,{type:'number'})}${m.obj==='leads'?o('close','ليد ← بيع %'):''}${o('cpm','CPM (1000 ظهور)')}${o('ctr','CTR %')}${o('cvr',m.obj==='leads'?'نقرة ← ليد %':'نقرة ← طلب %')}</div>`;
+}
+const needFx=m=>`<div class="callout">دخّل سعر الدولار أو اكتب CPM بتاعك بالـ${esc(cur())} عشان يبدأ الحساب.</div>`;
+
+function viewForecast(){
+  const m=model(),c=cur(),cn=cvName(m)==='ليد'?'ليد':'طلب',nm=costName(m);
+  let h=`<div class="card"><h2>التوقعات من الأول</h2><p class="muted small">ابدأ بنوع المجال وأرقام المنتج. من غير أي حملة سابقة هتتحسب التوقعات من متوسطات المجال والمنصة (افتراضات عامة مش بيانات حية)، فعدّل أي رقم بأرقام حسابك.</p>
+   ${m.src==='hist'&&!m.A.spend?'<div class="callout info">مفيش نتايج مسجلة لسه، فبستخدم متوسطات المجال.</div>':''}${modelInputs(m)}
+   <div class="row"><button class="btn primary" data-act="saveplan">احسب واحفظ</button><button class="btn" data-act="resetplan">رجّع الافتراضي</button></div></div>`;
+  if(!m.sc.length)return h+needFx(m);
+  h+=`<div class="card"><h3>المتوقع لكل ${cn} (${esc(c)})</h3><div class="tablewrap"><table><tr><th>السيناريو</th><th>CPM</th><th>CTR</th><th>CPC</th><th>نقرة ← ${cn}</th><th>${nm}</th><th>ROAS</th></tr>${m.sc.map(s=>`<tr><td>${pill(s.cls,s.l)}</td><td class="num">${nf(r2(s.cpm))}</td><td class="num">${nf(r2(s.ctr))}%</td><td class="num"><b>${nf(r2(s.cpc))}</b></td><td class="num">${nf(r2(s.cvr))}%</td><td class="num"><b>${nf(r2(s.cost))}</b></td><td class="num">${s.roas?nf(r2(s.roas))+'x':'—'}</td></tr>`).join('')}</table></div>
+   <p class="muted small">متحفظ: CPM أعلى 25% وCTR والتحويل أقل 20%. متفائل: CPM أقل 15% وCTR والتحويل أعلى 20%.</p></div>`;
+  if(m.beCost){
+    const b=m.base,ok=b.cost<=m.beCost,mid=b.cost<=m.beCost*1.25;
+    h+=`<div class="card"><h3>نقطة التعادل ${ok?pill('good','التوقع داخل الربحية'):mid?pill('warn','على الحافة'):pill('bad','التوقع فوق التعادل')}</h3><div class="grid kp">${kpi('أقصى '+nm+' تتحمله',money(m.beCost)+' '+esc(c))}${kpi('ROAS التعادل',nf(r2(m.beRoas))+'x')}${kpi('أقصى CPC مقبول',nf(r2(m.beCost*b.cvr/100)))}${kpi('CVR المطلوب عند CPC الحالي',nf(r2(b.cpc/m.beCost*100))+'%')}</div>
+     ${ok?'':`<p class="small">التوقع الأساسي لـ${nm} ${money(b.cost)} فوق أقصى تكلفة ${money(m.beCost)}. محتاج تقلل التكلفة ${Math.round((1-m.beCost/b.cost)*100)}% أو ترفع قيمة الـ${cn} لـ${money(b.cost/(m.margin/100))}. حسّن العرض أو السعر أو الكريتيف قبل ما تصرف.</p>`}<p class="muted small">أقصى تكلفة = قيمة الـ${cn} × الهامش.</p></div>`;
+    const fs=[.6,.8,1,1.25,1.5];
+    h+=`<div class="card"><h3>حساسية ${nm} للـCTR والتحويل</h3><div class="tablewrap"><table><tr><th>CTR ↓ / التحويل →</th>${fs.map(x=>`<th>${nf(r2(b.cvr*x))}%</th>`).join('')}</tr>${fs.map(a=>`<tr><th>${nf(r2(b.ctr*a))}%</th>${fs.map(x=>{const cost=b.cpm/(10*b.ctr*a)/(b.cvr*x/100),cl=cost<=m.beCost?'good':cost<=m.beCost*1.25?'warn':'bad';return `<td class="num" style="background:var(--${cl}-soft)">${nf(Math.round(cost))}</td>`}).join('')}</tr>`).join('')}</table></div><p class="muted small">أخضر داخل التعادل، أصفر لحد +25%، أحمر أعلى.</p></div>`;
+  }else h+='<div class="callout">دخّل متوسط قيمة الطلب (وهامش الربح) عشان تظهر نقطة التعادل والـROAS.</div>';
+  h+=`<div class="row"><button class="btn primary" data-act="tab" data-id="test">كمّل: خطة التيست ←</button></div>`;
+  return h;
+}
+
+/* ---------- test phase ---------- */
+const tgtCost=m=>m.beCost||(m.base&&m.base.cost)||null;
+function tp(m){
+  const days=pvn('days')??7,sets=pvn('sets')??3,kill=pvn('kill')??2;
+  const sug=m.base?Math.round(sets*30*m.base.cost/days):null;
+  const d=pvn('daily');
+  return {days,sets,kill,sug,daily:d!=null?d:sug,userDaily:d!=null};
+}
+function testRows(m,t){const total=t.daily*t.days;return m.sc.map(s=>{const imp=total/s.cpm*1000,clk=imp*s.ctr/100,cv=clk*s.cvr/100,rev=m.uv?cv*m.uv:null;return {s,imp,clk,cv,rev,roas:rev!=null?rev/total:null,profit:rev!=null?rev*m.margin/100-total:null}})}
+function viewTest(){
+  const m=model(),c=cur(),t=tp(m),cn=cvName(m);
+  let h=`<div class="card"><h2>مرحلة التيست</h2><p class="muted small">قبل ما تصرف: هتصرف كام وهتجيب كام نتيجة وROAS كام. الأرقام من تاب التوقعات.</p>
+   <div class="grid kp">${fld('p_daily',`الميزانية اليومية (${c})`,t.daily!=null?Math.round(t.daily):null,{type:'number',hint:t.userDaily?'':'مقترحة'})}${fld('p_days','أيام التيست',t.days,{type:'number'})}${fld('p_sets','عدد المجموعات / الكريتيف',t.sets,{type:'number'})}${fld('p_kill','وقف بعد صرف (× التكلفة المستهدفة) من غير نتيجة',t.kill,{type:'number'})}</div>
+   <div class="row"><button class="btn primary" data-act="saveplan">احسب واحفظ</button></div></div>`;
+  if(!m.sc.length)return h+needFx(m);
+  const total=t.daily*t.days,R=testRows(m,t),b=R[1],per=b.cv/t.sets,perC=R[0].cv/t.sets,tg=tgtCost(m);
+  h+=`<div class="card"><h3>المتوقع بعد ${nf(t.days)} يوم · صرف ${money(total)} ${esc(c)}</h3><div class="tablewrap"><table><tr><th>السيناريو</th><th>ظهور</th><th>نقرات</th><th>${cn==='ليد'?'ليدز':'طلبات'}</th>${b.rev!=null?'<th>الإيراد</th><th>ROAS</th><th>صافي الربح</th>':''}</tr>${R.map(r=>`<tr><td>${pill(r.s.cls,r.s.l)}</td><td class="num">${cmpn(Math.round(r.imp))}</td><td class="num">${cmpn(Math.round(r.clk))}</td><td class="num"><b>${nf(Math.round(r.cv*10)/10)}</b></td>${r.rev!=null?`<td class="num">${money(r.rev)}</td><td class="num"><b>${nf(r2(r.roas))}x</b></td><td class="num" style="color:var(--${r.profit>=0?'good':'bad'})">${r.profit>=0?'+':''}${money(r.profit)}</td>`:''}</tr>`).join('')}</table></div><p class="muted small">صافي الربح = الإيراد × هامش ${nf(m.margin)}% − الصرف. السالب هو تكلفة التعلم المتوقعة.</p></div>`;
+  const okc=per>=30?'good':per>=10?'warn':'bad',need30=t.sets*30*m.base.cost,need15=t.sets*15*m.base.cost,maxSets=Math.max(1,Math.floor(b.cv/30));
+  h+=`<div class="card"><h3>هل الميزانية كفاية للحكم؟ ${pill(okc,per>=30?'كفاية':per>=10?'محدودة':'قليلة')}</h3><div class="grid kp">${kpi('صرف كل مجموعة',money(total/t.sets)+' '+esc(c))}${kpi('نتايج لكل مجموعة (أساسي)',nf(Math.round(per*10)/10),'متحفظ: '+nf(Math.round(perC*10)/10))}${kpi('ميزانية لـ30 نتيجة/مجموعة',money(need30)+' '+esc(c),'يوميًا '+money(need30/t.days))}${kpi('تيست مصغّر (15 نتيجة)',money(need15)+' '+esc(c),'يوميًا '+money(need15/t.days))}</div>
+   <p class="muted small">قاعدة عملية (افتراض): حوالي 30 نتيجة لكل مجموعة عشان القرار يبقى على رقم مش صدفة. ميزانيتك الحالية تكفي لحد ${maxSets} مجموعة بالمعيار ده.</p></div>`;
+  if(tg){
+    const kc=Math.round(tg*t.kill),stp=['سيب الإعلانات تخلّص مرحلة التعلم من غير تعديل.','أول قراءة: وقف أي مجموعة صرفت '+money(kc)+' من غير نتيجة.','قارن CTR وCPC بين الكريتيف واقفل الأضعف.','كمّل الفائز وجهّز للاسكيل.'];
+    h+=`<div class="card"><h3>قواعد القرار</h3><ul class="tight"><li><b>وقف:</b> مجموعة صرفت ${money(kc)} ${esc(c)} (${nf(t.kill)}× ${money(tg)}) من غير نتيجة.</li>${m.beRoas?`<li><b>كمّل:</b> ROAS فوق ${nf(r2(m.beRoas))}x بعد 10 نتايج على الأقل.</li><li><b>جاهز للاسكيل:</b> ROAS فوق ${nf(r2(m.beRoas*1.3))}x بعد 15 نتيجة.</li>`:'<li>دخّل قيمة الطلب عشان تظهر قواعد الـROAS.</li>'}<li><b>لا تعدّل</b> أول 48 ساعة.</li></ul>
+     <h4>جدول الأيام</h4><div class="tablewrap"><table><tr><th>اليوم</th><th>صرف تراكمي</th><th>نتايج متوقعة</th><th>إيه المطلوب</th></tr>${Array.from({length:Math.min(Math.round(t.days),14)},(_,i)=>i+1).map(d=>`<tr><td>${d}</td><td class="num">${money(t.daily*d)}</td><td class="num">${nf(Math.round(b.cv*d/t.days*10)/10)}</td><td>${d<=2?stp[0]:d===3?stp[1]:d===t.days?'قرار نهائي: اختار الفائز واقفل الباقي.':d===Math.ceil(t.days/2)?stp[2]:''}</td></tr>`).join('')}</table></div></div>`;
+  }
+  if(b.profit!=null){const pts=[];for(let d=1;d<=Math.min(Math.round(t.days),60);d++)pts.push({label:'يوم '+d,v:Math.round(b.profit*d/t.days)});h+=`<div class="card"><h3>صافي الربح التراكمي (أساسي)</h3>${lineChart(pts,'صافي الربح')}</div>`}
+  h+=`<div class="row"><button class="btn primary" data-act="tab" data-id="scale">كمّل: خطة الاسكيل ←</button></div>`;
+  return h;
+}
+
+/* ---------- scale ---------- */
+function scaleBase(m){
+  const win=new Set(campList(m).filter(x=>x.phase==='test'&&x.cls==='good').map(x=>x.name));
+  const T=agg(S.entries.filter(e=>win.has(e.name||'بدون اسم'))),cv=m.obj==='leads'?T.leads:T.sales,uv=m.uv;
+  if(T.spend>0&&cv>=10&&uv){const r=cv*uv/T.spend;return {roas:r,src:`الحملات الفايزة في التيست (${nf(cv)} نتيجة)`}}
+  return m.base&&m.base.roas?{roas:m.base.roas,src:'التوقع الأساسي'}:null;
+}
+function sp(m,t){
+  const start=pvn('sstart')??t.daily??null;
+  return {start,step:pvn('sstep')??20,int:pvn('sint')??3,weeks:pvn('sweeks')??8,decay:pvn('sdecay')??8,cap:pvn('scap')};
+}
+function scaleCalc(m,base,P){
+  const rows=[],n=Math.max(1,Math.ceil(P.weeks*7/P.int));let hold=null,cp=0,cs=0,cr=0;
+  for(let i=0;i<n;i++){
+    let b=P.start*Math.pow(1+P.step/100,i),st='ok';
+    if(P.cap&&b>=P.cap){b=P.cap;st='cap'}
+    if(hold!=null){b=hold;st='hold'}
+    let roas=base*Math.max(.25,1-P.decay/100*Math.log2(b/P.start));
+    if(hold==null&&i>0&&roas<m.beRoas*1.1){hold=rows[i-1].bud;b=hold;roas=rows[i-1].roas;st='stop'}
+    const spend=b*P.int,rev=spend*roas,profit=rev*m.margin/100-spend;cs+=spend;cr+=rev;cp+=profit;
+    rows.push({i,from:i*P.int+1,to:(i+1)*P.int,bud:b,roas,spend,rev,profit,cp,st});
+  }
+  return {rows,cs,cr,cp};
+}
+function viewScale(){
+  const m=model(),t=tp(m),c=cur(),P=sp(m,t),base=scaleBase(m);
+  let h=`<div class="card"><h2>خطة الاسكيل</h2><p class="muted small">بعد ما التيست يطلع فايز: زوّد الميزانية على خطوات، مع افتراض إن الـROAS بينزل كل ما الميزانية تتضاعف.</p>
+   <div class="grid kp">${fld('p_sstart',`ميزانية البداية اليومية (${c})`,P.start!=null?Math.round(P.start):null,{type:'number',hint:'افتراضي: ميزانية التيست'})}${fld('p_sstep','الزيادة كل خطوة %',P.step,{type:'number'})}${fld('p_sint','كل كام يوم',P.int,{type:'number'})}${fld('p_sweeks','مدة الخطة (أسابيع)',P.weeks,{type:'number'})}${fld('p_sdecay','نزول ROAS عند مضاعفة الميزانية %',P.decay,{type:'number',hint:'افتراض'})}${fld('p_scap',`سقف الميزانية اليومية (اختياري)`,P.cap,{type:'number'})}</div>
+   <div class="row"><button class="btn primary" data-act="saveplan">احسب واحفظ</button></div></div>`;
+  if(!base||!P.start||!m.beRoas)return h+`<div class="callout">${!m.sc.length?'كمّل التوقعات الأول.':!m.uv?'دخّل متوسط قيمة الطلب في تاب التوقعات عشان أحسب الـROAS.':'دخّل ميزانية البداية.'}</div>`;
+  const R=scaleCalc(m,base.roas,P),be=m.beRoas*1.1,bmax=P.decay>0&&base.roas>be?P.start*Math.pow(2,(1-be/base.roas)/(P.decay/100)):null,stopped=R.rows.find(r=>r.st==='stop');
+  h+=`<div class="card"><h3>الملخص ${base.roas>=be?pill('good','فيه مساحة اسكيل'):pill('bad','مفيش مساحة اسكيل')}</h3><div class="grid kp">${kpi('ROAS البداية',nf(r2(base.roas))+'x',base.src)}${kpi('ROAS التعادل',nf(r2(m.beRoas))+'x')}${kpi('أقصى ميزانية يومية مربحة',bmax?money(bmax)+' '+esc(c):'—',bmax?'ROAS يفضل ≥ 1.1× التعادل':'')}${kpi('إجمالي الصرف',money(R.cs)+' '+esc(c))}${kpi('الإيراد المتوقع',money(R.cr)+' '+esc(c))}${kpi('صافي الربح المتوقع',(R.cp>=0?'+':'')+money(R.cp)+' '+esc(c))}</div>
+   ${stopped?`<p class="small">الخطة بتثبّت الميزانية عند ${money(stopped.bud)} ${esc(c)} يوميًا من الخطوة ${stopped.i+1}، لأن الزيادة بعد كده بتنزّل الـROAS تحت هامش الأمان.</p>`:''}</div>`;
+  h+=`<div class="card"><h3>جدول الخطوات</h3><div class="tablewrap"><table><tr><th>الأيام</th><th>ميزانية يوميًا</th><th>ROAS متوقع</th><th>الصرف</th><th>الإيراد</th><th>صافي الربح</th><th></th></tr>${R.rows.map(r=>`<tr><td>${r.from}–${r.to}</td><td class="num"><b>${money(r.bud)}</b></td><td class="num">${nf(r2(r.roas))}x</td><td class="num">${money(r.spend)}</td><td class="num">${money(r.rev)}</td><td class="num" style="color:var(--${r.profit>=0?'good':'bad'})">${r.profit>=0?'+':''}${money(r.profit)}</td><td>${r.st==='stop'?pill('bad','وقف الزيادة'):r.st==='hold'?pill('warn','تثبيت'):r.st==='cap'?pill('info','السقف'):''}</td></tr>`).join('')}</table></div></div>`;
+  h+=`<div class="card"><h3>صافي الربح التراكمي</h3>${lineChart(R.rows.map(r=>({label:'خ'+(r.i+1),v:Math.round(r.cp)})),'صافي الربح')}</div>
+   <div class="card"><h3>قواعد الاسكيل</h3><ul class="tight"><li>ما تزودش أكتر من 20–30% في المرة، ولا أكتر من مرة كل ${nf(P.int)} أيام، عشان ما تفتحش التعلم من الأول.</li><li>لو ROAS نزل تحت ${nf(r2(m.beRoas))}x يومين ورا بعض، ارجع لآخر ميزانية كانت مربحة.</li><li>لما الميزانية توقف تفيد: وسّع أفقيًا بكريتيف جديد وجمهور جديد بدل ما تضغط على نفس المجموعة.</li><li>الاسكيل بيتحسب من أول فايز بس، سجّل نتايجه في "النتايج الفعلية" عشان الخطة تتحدّث.</li></ul></div>`;
+  return h;
+}
+
+/* ---------- actual vs expected ---------- */
+function actual(m){
+  const A=m.A,cv=m.obj==='leads'?A.leads:A.sales;
+  if(!A.spend)return null;
+  const rev=A.rev>0?A.rev:(cv&&m.uv?cv*m.uv:null);
+  return {spend:A.spend,cv,cpm:A.imp?A.spend/A.imp*1000:null,ctr:A.imp?A.clk/A.imp*100:null,cpc:A.clk?A.spend/A.clk:null,cvr:A.clk&&cv!=null?cv/A.clk*100:null,cost:cv?A.spend/cv:null,roas:rev!=null?rev/A.spend:null,aov:A.sales&&A.rev?A.rev/A.sales:null};
+}
+function verdict(m,rows){
+  const a=agg(rows),cv=m.obj==='leads'?a.leads:a.sales,tg=tgtCost(m),t=tp(m);
+  if(!tg)return {v:'—',cls:'info',why:'كمّل التوقعات الأول عشان أحدد القرار.',a,cv};
+  if(!cv){return a.spend>=tg*t.kill?{v:'أوقف',cls:'bad',why:`صرف ${money(a.spend)} (${nf(t.kill)}× المستهدف) من غير نتيجة.`,a,cv}:{v:'استنى',cls:'info',why:`لسه تحت حد الوقف ${money(tg*t.kill)}.`,a,cv}}
+  const cost=a.spend/cv,roas=m.uv?cv*m.uv/a.spend:null;
+  const w=`التكلفة ${money(cost)} مقابل مستهدف ${money(tg)}${roas?` · ROAS ${nf(r2(roas))}x`:''}.`;
+  if(cost<=tg)return (m.beRoas&&roas>=m.beRoas*1.3&&cv>=15)?{v:'اسكيل',cls:'good',why:w,a,cv}:{v:'كمّل',cls:'good',why:w+(cv<15?' استنى 15 نتيجة قبل الاسكيل.':''),a,cv};
+  if(cost<=tg*1.25)return {v:'كمّل وراقب',cls:'warn',why:w,a,cv};
+  return {v:'أوقف أو عدّل',cls:'bad',why:w,a,cv};
+}
+function campList(m){
+  const map=new Map();S.entries.forEach(e=>{const k=e.name||'بدون اسم';if(!map.has(k))map.set(k,[]);map.get(k).push(e)});
+  return [...map].map(([name,rows])=>({name,phase:rows.some(r=>r.phase==='scale')?'scale':'test',...verdict(m,rows)}));
+}
+function diagnosis(m,ac){
+  const b=m.base,out=[];if(!ac||!b)return out;
+  const chk=(k,lab,low,msg)=>{if(ac[k]==null)return;const r=low?b[k]/ac[k]:ac[k]/b[k];if(r<.85)out.push([r,`${lab} أضعف من المتوقع (${nf(r2(ac[k]))} مقابل ${nf(r2(b[k]))}). ${msg}`])};
+  chk('ctr','الـCTR','',' الكريتيف أو الهوك مش بيشد: جرّب أول 3 ثواني وزوايا جديدة.');
+  chk('cpm','الـCPM','1',' الجمهور ضيق أو المنافسة عالية: وسّع الاستهداف أو غيّر التوقيت.');
+  chk('cvr','التحويل','',' المشكلة بعد النقرة: صفحة الهبوط أو السعر أو العرض أو سرعة الموقع.');
+  if(ac.aov!=null&&m.f.aov[0]&&ac.aov<m.f.aov[0]*.85)out.push([ac.aov/m.f.aov[0],`متوسط قيمة الطلب أقل من المتوقع (${money(ac.aov)} مقابل ${money(m.f.aov[0])}). جرّب باقات وعروض زيادة قيمة السلة.`]);
+  return out.sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+}
+function priorities(m,ac,camps){
+  const p=[],t=tp(m);
+  if(!m.sc.length)p.push('اكمل التوقعات: اختار نوع المجال ودخّل سعر الدولار أو CPM بتاعك.');
+  else{
+    if(!m.uv)p.push('دخّل متوسط قيمة الطلب (وهامش الربح) عشان أحسبلك التعادل والـROAS.');
+    else if(m.base.cost>m.beCost)p.push(`التوقع الأساسي فوق التعادل (${money(m.base.cost)} مقابل ${money(m.beCost)}): حسّن العرض أو السعر قبل ما تصرف.`);
+    if(t.daily&&m.base){const per=t.daily*t.days/t.sets/m.base.cost;if(per<30)p.push(`ميزانية التيست تكفي لـ${nf(Math.round(per))} نتيجة لكل مجموعة بس: زوّدها أو قلّل المجموعات.`)}
+  }
+  if(!S.entries.length)p.push('ابدأ التيست وسجّل أول نتايج في "النتايج الفعلية" عشان نقارن بالمتوقع.');
+  else{
+    camps.filter(c=>c.v==='اسكيل').forEach(c=>p.push(`سكّل «${c.name}» حسب خطة الاسكيل.`));
+    camps.filter(c=>c.v==='أوقف'||c.v==='أوقف أو عدّل').forEach(c=>p.push(`راجع أو أوقف «${c.name}»: ${c.why}`));
+    diagnosis(m,ac).slice(0,2).forEach(x=>p.push(x));
+  }
+  return p.slice(0,5);
+}
+function cmpRow(l,e,a,dir,f){
+  if(a==null||e==null)return '';
+  const r=a/e,cl=dir>0?(r>=1?'good':r>=.85?'warn':'bad'):(r<=1?'good':r<=1.15?'warn':'bad');
+  return `<tr><td>${l}</td><td class="num">${f(e)}</td><td class="num"><b>${f(a)}</b></td><td>${pill(cl,cl==='good'?'أحسن':cl==='warn'?'قريب':'أضعف')}</td></tr>`;
+}
+
+/* ---------- dashboard ---------- */
+function viewDash(){
+  const b=curBrand(),m=model(),t=tp(m),c=cur(),ac=actual(m),camps=campList(m);
+  const stage=S.entries.some(e=>e.phase==='scale')?2:S.entries.length?1:0,STG=['قبل الإطلاق','مرحلة التيست','مرحلة الاسكيل'];
+  const steps=[['forecast','١ التوقعات','احسب المتوقع والتعادل'],['test','٢ التيست','ميزانية ونتايج متوقعة'],['scale','٣ الاسكيل','خطة زيادة الميزانية'],['entries','٤ النتايج الفعلية','سجّل وقارن']];
+  let h=`<div class="card"><div class="row between"><h2>${esc(b.name)}</h2>${pill(stage===2?'good':stage===1?'info':'warn',STG[stage])}</div><div class="steps">${steps.map(([k,l,d],i)=>`<button class="step ${i===stage+0&&false?'on':''}" data-act="tab" data-id="${k}"><b>${l}</b><span class="muted small">${d}</span></button>`).join('')}</div></div>`;
+  if(m.sc.length){
+    const R=t.daily?testRows(m,t):null,bs=R?R[1]:null,base=scaleBase(m),P=sp(m,t);
+    let bmax=null;if(base&&m.beRoas&&P.start&&P.decay>0&&base.roas>m.beRoas*1.1)bmax=P.start*Math.pow(2,(1-m.beRoas*1.1/base.roas)/(P.decay/100));
+    h+=`<div class="grid kp">${kpi('صرف التيست المخطط',t.daily?money(t.daily*t.days)+' '+esc(c):'—',t.daily?`${nf(t.days)} يوم · ${nf(t.sets)} مجموعات`:'')}${kpi('نتايج التيست المتوقعة',bs?nf(Math.round(bs.cv)):'—',m.obj==='leads'?'ليدز':'طلبات')}${kpi('ROAS متوقع',m.base.roas?nf(r2(m.base.roas))+'x':'—','التعادل '+(m.beRoas?nf(r2(m.beRoas))+'x':'—'))}${kpi(costName(m)+' متوقع',money(m.base.cost)+' '+esc(c),m.beCost?'أقصى '+money(m.beCost):'')}${kpi('أقصى ميزانية يومية مربحة',bmax?money(bmax)+' '+esc(c):'—','من خطة الاسكيل')}</div>`;
+  }else h+=`<div class="card empty"><h3>ابدأ بالتوقعات</h3><p class="muted">اختار نوع المجال وأرقام المنتج وهتشوف المتوقع والتعادل قبل ما تصرف.</p><button class="btn primary" data-act="tab" data-id="forecast">روح للتوقعات</button></div>`;
+  const pr=priorities(m,ac,camps);
+  h+=`<div class="card"><h3>أهم الأولويات دلوقتي</h3>${pr.length?pr.map((x,i)=>`<div class="prio"><i>${i+1}</i><span>${esc(x)}</span></div>`).join(''):'<p class="muted">كله ماشي حسب المتوقع.</p>'}</div>`;
+  if(ac&&m.base){
+    const sp0=t.daily?t.daily*t.days:null,pct=sp0?Math.min(100,ac.spend/sp0*100):null;
+    h+=`<div class="card"><h3>الفعلي مقابل المتوقع</h3>${pct!=null?`<div class="mini" style="grid-template-columns:150px 1fr 110px"><span>صرف التيست</span><div class="meter"><i style="width:${pct}%"></i></div><b>${money(ac.spend)} / ${money(sp0)}</b></div>`:''}<div class="tablewrap"><table><tr><th>المؤشر</th><th>المتوقع</th><th>الفعلي</th><th></th></tr>${cmpRow('CPM',m.base.cpm,ac.cpm,-1,x=>nf(r2(x)))}${cmpRow('CTR',m.base.ctr,ac.ctr,1,x=>nf(r2(x))+'%')}${cmpRow('CPC',m.base.cpc,ac.cpc,-1,x=>nf(r2(x)))}${cmpRow('نقرة ← '+cvName(m),m.base.cvr,ac.cvr,1,x=>nf(r2(x))+'%')}${cmpRow(costName(m),m.base.cost,ac.cost,-1,x=>nf(r2(x)))}${cmpRow('ROAS',m.base.roas,ac.roas,1,x=>nf(r2(x))+'x')}</table></div>
+     ${diagnosis(m,ac).length?`<h4>أين المشكلة؟</h4><ul class="tight">${diagnosis(m,ac).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="muted small">مفيش مؤشر بعيد عن المتوقع.</p>'}</div>`;
+    h+=`<div class="card"><h3>قرار كل حملة</h3><div class="tablewrap"><table><tr><th>الحملة</th><th>المرحلة</th><th>الصرف</th><th>النتايج</th><th>القرار</th><th>السبب</th></tr>${camps.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.phase==='scale'?'اسكيل':'تيست'}</td><td class="num">${money(x.a.spend)}</td><td class="num">${nf(x.cv)}</td><td>${pill(x.cls,x.v)}</td><td class="small">${esc(x.why)}</td></tr>`).join('')}</table></div></div>`;
+    const by=new Map();sortedEntries().forEach(e=>{const d=e.date||'';const o=by.get(d)||{s:0,r:0,c:0};o.s+=num(e.spend)||0;const cv=m.obj==='leads'?num(e.leads):num(e.sales);o.c+=cv||0;o.r+=(num(e.revenue)||((cv||0)*(m.uv||0)));by.set(d,o)});
+    let cum=0;const pts=[...by].map(([d,o])=>{cum+=o.r*m.margin/100-o.s;return {label:d.slice(5),v:Math.round(cum)}});
+    h+=`<div class="card"><h3>صافي الربح التراكمي (فعلي)</h3>${lineChart(pts,'صافي الربح')}<p class="muted small">الإيراد × الهامش − الصرف.</p></div>`;
+  }
+  return h;
+}
+
+/* ---------- actual results ---------- */
+function viewEntries(){
+  const m=model(),c=cur(),names=[...new Set(S.entries.map(e=>e.name).filter(Boolean))];
+  let h=`<div class="card"><h2>النتايج الفعلية</h2><p class="muted small">سجّل أرقام كل حملة (يوم أو فترة). الأداة بتقارنها بالمتوقع وتقولك أوقف ولا كمّل ولا اسكيل.</p>
+   <div class="grid kp">${fld('e_date','التاريخ',today(),{type:'date'})}${fld('e_name','اسم الحملة',null,{list:'enames',ph:'مثال: تيست - فيديو UGC'})}<datalist id="enames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${sel('e_phase','المرحلة',[['test','تيست'],['scale','اسكيل']],'test')}${sel('e_plat','المنصة',Object.entries(PLNAME),'meta')}</div>
+   <div class="grid kp">${[['spend',`الصرف (${c})`],['impressions','الظهور'],['clicks','النقرات'],['leads','ليدز'],['sales','طلبات / مبيعات'],['revenue','الإيراد']].map(([k,l])=>fld('e_'+k,l,null,{type:'number'})).join('')}</div>
+   <div class="row"><button class="btn primary" data-act="addentry">+ سجّل النتيجة</button></div></div>`;
+  if(!S.entries.length)return h+'<div class="card empty"><p class="muted">مفيش نتايج مسجلة لسه.</p></div>';
+  h+=`<div class="card"><h3>السجل (${S.entries.length})</h3><div class="tablewrap"><table><tr><th>التاريخ</th><th>الحملة</th><th>المرحلة</th><th>الصرف</th><th>نقرات</th><th>${m.obj==='leads'?'ليدز':'طلبات'}</th><th>التكلفة</th><th>ROAS</th><th></th></tr>${[...sortedEntries()].reverse().map(e=>{const cv=m.obj==='leads'?num(e.leads):num(e.sales),sp0=num(e.spend),rev=num(e.revenue);return `<tr><td>${esc(e.date)}</td><td>${esc(e.name)}</td><td>${e.phase==='scale'?'اسكيل':'تيست'}</td><td class="num">${money(sp0)}</td><td class="num">${nf(num(e.clicks))}</td><td class="num">${nf(cv)}</td><td class="num">${cv&&sp0?money(sp0/cv):'—'}</td><td class="num">${rev&&sp0?nf(r2(rev/sp0))+'x':'—'}</td><td><button class="btn sm danger" data-act="delentry" data-id="${esc(e.id)}">${S.confirm==='ent:'+e.id?'تأكيد؟':'حذف'}</button></td></tr>`}).join('')}</table></div></div>`;
+  return h;
+}
+
+/* ---------- profile ---------- */
+function viewProfile(){
+  const isNew=S.mode==='new',b=isNew?{}:(curBrand()||{});
+  return `<div class="card"><h2>${isNew?'براند جديد':'ملف البراند'}</h2><datalist id="inds">${INDUSTRIES.map(x=>`<option value="${x}">`).join('')}</datalist>
+   <div class="grid">${fld('b_name','اسم البراند *',b.name)}${fld('b_industry','الصناعة / المجال *',b.industry,{list:'inds',ph:'اكتب أو اختار'})}${fld('b_country','الدولة / السوق',b.country)}${fld('b_currency','العملة',b.currency||'جنيه')}${fld('b_web','الموقع (اختياري)',b.website,{type:'url'})}${fld('b_social','صفحات السوشيال (اختياري)',b.social,{ph:'روابط أو أسماء'})}</div>
+   ${fld('b_desc','عن البراند / المنتج',b.description,{area:1})}${fld('b_aud','الجمهور المستهدف',b.audience,{area:1})}${fld('b_notes','ملاحظات',b.notes,{area:1})}
+   <div class="row"><button class="btn primary" data-act="savebrand">${isNew?'إنشاء البراند':'حفظ التعديلات'}</button>${isNew?'<button class="btn" data-act="cancelnew">إلغاء</button>':''}${!isNew&&b.id?`<button class="btn danger" data-act="delbrand">${S.confirm==='delbrand'?'اضغط تاني لتأكيد الحذف':'حذف البراند وكل بياناته'}</button>`:''}</div></div>`;
+}
+
+/* ---------- analysis (AI) ---------- */
+const txt=x=>typeof x==='string'?x:(x&&(x.t||x.text||x.point||x.name))||STR(x);
+const bl=a=>{a=ARR(a);return a.length?`<ul class="tight">${a.map(x=>`<li>${esc(txt(x))}${x&&x.basis==='assumption'?' <span class="chip">افتراض</span>':''}</li>`).join('')}</ul>`:'<span class="muted small">—</span>'};
+const SECS=[['swot','SWOT وTOWS'],['buyers','سلوك المشترين'],['ads','أفكار الإعلانات للتيست']];
+function secBody(k,o){
+  if(k==='swot'){const q=[['strengths','نقاط القوة','good'],['weaknesses','نقاط الضعف','bad'],['opportunities','الفرص','info'],['threats','التهديدات','warn']],T=o.tows||{};
+    return `<div class="grid">${q.map(([a,l,cl])=>`<div class="card flat" style="border-top:3px solid var(--${cl})"><h4>${l}</h4>${bl((o.swot||{})[a])}</div>`).join('')}</div>${o.tows?`<h4>TOWS: قرارات من التقاطع</h4><div class="grid">${[['so','قوة + فرصة'],['wo','ضعف + فرصة'],['st','قوة + تهديد'],['wt','ضعف + تهديد']].map(([a,l])=>`<div class="card flat"><b>${l}</b>${bl(T[a])}</div>`).join('')}</div>`:''}${o.key_insight?`<div class="callout info">${esc(txt(o.key_insight))}</div>`:''}`}
+  if(k==='buyers')return `<div class="grid">${ARR(o.personas).map(p=>`<div class="card flat"><h4>${esc(p.name)}</h4><p class="small">${esc(p.who)}</p><b class="small">دوافعه</b>${bl(p.motivations)}<b class="small">اعتراضاته</b>${bl(p.objections)}<b class="small">إيه بيحركه</b>${bl(p.triggers)}</div>`).join('')}</div>${ARR(o.journey).length?`<h4>رحلة الشراء</h4><div class="tablewrap"><table><tr><th>المرحلة</th><th>السلوك</th><th>المحتوى المناسب</th></tr>${ARR(o.journey).map(j=>`<tr><td>${esc(j.stage)}</td><td>${esc(j.behavior)}</td><td>${esc(j.content)}</td></tr>`).join('')}</table></div>`:''}`;
+  return `<div class="tablewrap"><table><tr><th>الزاوية</th><th>الهوك</th><th>الفورمات / المنصة</th><th>ليه هتنجح</th><th>أولوية</th></tr>${ARR(o.angles).map(a=>`<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.hook)}</td><td>${esc(a.format)} · ${esc(a.platform)}</td><td class="small">${esc(a.why)}</td><td>${pill(a.priority==='عالية'?'good':'info',a.priority||'—')}</td></tr>`).join('')}</table></div>${ARR(o.offers).length?`<h4>عروض تتجرب</h4>${bl(o.offers)}`:''}`;
+}
+const adlib=n=>'https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q='+encodeURIComponent(n);
+const gq=n=>'https://www.google.com/search?q='+encodeURIComponent(n);
+function viewAnalysis(){
+  const b=curBrand(),A=b.analysis||{};
+  let h=`<div class="card"><h2>التحليل</h2><p class="muted small">تحليل بالذكاء الاصطناعي لكل قسم لوحده ومتحفظ في الحفظ. بيتبني على بيانات البراند والتوقعات. اللي مش مبني على بياناتك متعلّم "افتراض".</p>
+   <div class="row">${S.hasSample?SECS.map(([k,l])=>`<button class="btn ${A[k]?'':'primary'}" data-act="gen" data-id="${k}" ${S.busy?'disabled':''}>${A[k]?'أعد ':'اعمل '}${l}</button>`).join('')+`<button class="btn" data-act="compfind" ${S.busy?'disabled':''}>اقترح منافسين</button>`:'<span class="muted small">التحليل بالذكاء الاصطناعي بيشتغل لما تفتح الأداة داخل Claude. باقي الأدوات شغالة هنا عادي.</span>'}</div></div>`;
+  SECS.forEach(([k,l])=>{if(A[k])h+=`<div class="card"><h3>${l}</h3>${secBody(k,A[k])}</div>`});
+  h+=`<div class="card"><h3>المنافسين</h3><div class="row">${fld('c_name','اسم منافس',null,{ph:'اكتب الاسم'})}<button class="btn" data-act="compadd">+ ضيف</button></div>${S.comps.length?`<div class="tablewrap"><table><tr><th>المنافس</th><th>النوع</th><th>ليه</th><th>تأكد</th><th></th></tr>${S.comps.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.type||'')}</td><td class="small">${esc(x.why||'')}</td><td><a class="chip" href="${adlib(x.name)}" target="_blank" rel="noopener">مكتبة إعلانات ميتا</a> <a class="chip" href="${gq(x.name)}" target="_blank" rel="noopener">جوجل</a></td><td><button class="btn sm danger" data-act="compdel" data-id="${esc(x.id)}">${S.confirm==='cmp:'+x.id?'تأكيد؟':'حذف'}</button></td></tr>`).join('')}</table></div>`:'<p class="muted small">مفيش منافسين لسه.</p>'}<p class="muted small">أسماء الاقتراح بتتراجع بنفسك: افتح مكتبة الإعلانات وجوجل قبل ما تبني عليها.</p></div>`;
+  return h;
+}
+
+/* ---------- guide ---------- */
+function viewGuide(){
+  const G=[['الأولويات','لوحة القيادة','ملخص التوقع، الفعلي مقابل المتوقع، قرار كل حملة وأهم الأولويات.'],['١','التوقعات','CPM وCTR وCPC وCPA وROAS المتوقعين من الصفر حسب المجال والمنصة، ونقطة التعادل.'],['٢','التيست','هتصرف كام وهتجيب كام، وهل الميزانية كفاية، وقواعد الوقف والكمّل.'],['٣','الاسكيل','خطة زيادة الميزانية خطوة خطوة وأقصى ميزانية مربحة.'],['٤','النتايج الفعلية','سجّل أرقام الحملات والأداة تقارنها بالمتوقع.'],['+','التحليل','SWOT وسلوك المشترين وأفكار إعلانات ومنافسين (داخل Claude).']];
+  const GL=[['CTR','النقرات ÷ الظهور × 100'],['CPC','الصرف ÷ النقرات'],['CPM','الصرف ÷ الظهور × 1000'],['CPA / CPL','الصرف ÷ الطلبات أو الليدز'],['ROAS','الإيراد ÷ الصرف'],['ROAS التعادل','100 ÷ هامش الربح %']];
+  return `<div class="card"><h2>شرح الأداة</h2><p>ابدأ بالتوقعات قبل ما تصرف جنيه، ثم خطة التيست، ثم الاسكيل. بعد الإطلاق سجّل النتايج الفعلية والأداة تقارنها بالمتوقع.</p>
+   ${S.local?'<div class="callout info"><b>وضع التجربة المحلي:</b> بياناتك في المتصفح بس، وفيه براند مثال جاهز. التحليل بالذكاء الاصطناعي بيشتغل داخل Claude. تقدر تنقل بياناتك بـ"تصدير" و"استيراد".</div>':''}
+   <div class="grid">${G.map(([n,t,d])=>`<div class="card flat"><h4>${n} · ${t}</h4><p class="small">${d}</p></div>`).join('')}</div>
+   ${S.local?'<div class="row"><button class="btn" data-act="reseed">إعادة تحميل البراند المثال</button></div>':''}</div>
+   <div class="card"><h3>دليل المؤشرات</h3><div class="tablewrap"><table><tr><th>المؤشر</th><th>المعادلة</th></tr>${GL.map(([a,b])=>`<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table></div><p class="muted small">متوسطات المجال افتراضات عامة مش بيانات حية. دايمًا استبدلها بأرقام حسابك.</p></div>`;
+}
+
 /* ---------- chrome ---------- */
+const TABS=[['dash','لوحة القيادة'],['forecast','التوقعات'],['test','التيست'],['scale','الاسكيل'],['entries','النتايج الفعلية'],['analysis','التحليل'],['profile','ملف البراند'],['guide','شرح']];
 function viewTop(){
   const opts=S.brands.map(x=>`<option value="${esc(x.id)}" ${x.id===S.brandId?'selected':''}>${esc(x.name||'بدون اسم')}</option>`).join('');
-  return `<div class="top"><div><h1>مكتب تحليل البراند</h1><p class="muted small">ملف مستقل لكل براند، وقياس كل فترة مقارنة بالفترات اللي قبلها. ${S.local?'<span class="pill info">وضع تجربة محلي</span>':''}</p></div>
-  <div class="brandpick">${S.brands.length?`<select id="brandSel" data-sel="brand" style="width:auto;min-width:170px" aria-label="اختار البراند">${opts}</select>`:''}
-  <button class="btn primary" data-act="newbrand">+ براند جديد</button><button class="btn" data-act="import">استيراد</button>
-  <input id="impFile" type="file" accept=".json,application/json">${curBrand()?`<button class="btn" data-act="exportjson">تصدير الملف</button>`:''}</div></div>`;
+  return `<div class="top"><div><h1>مكتب تحليل البراند</h1><p class="muted small">توقع، تيست، اسكيل، ومتابعة. ${S.local?'<span class="pill info">وضع تجربة محلي</span>':''}</p></div>
+  <div class="brandpick">${S.brands.length?`<select id="brandSel" data-sel="brand" style="width:auto;min-width:170px" aria-label="اختار البراند">${opts}</select>`:''}<button class="btn primary" data-act="newbrand">+ براند جديد</button><button class="btn" data-act="import">استيراد</button><input id="impFile" type="file" accept=".json,application/json">${curBrand()?'<button class="btn" data-act="exportjson">تصدير</button>':''}</div></div>`;
 }
-const TABS=[['guide','شرح الأداة'],['dash','لوحة القيادة'],['analysis','التحليل'],['comps','المنافسين'],['snaps','الفترات'],['camps','الحملات'],['plan','خطة العمل'],['tools','أدوات'],['fc','توقع CPC/CPA'],['test','توقع التيست'],['strat','الاستراتيجية'],['compare','المقارنة'],['report','التقرير'],['profile','ملف البراند']];
-function viewTabs(){return `<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${S.tab===k}" data-act="tab" data-id="${k}">${l}</button>`).join('')}</div>`}
 function banner(){
   let h='';
   if(S.err)h+=`<div class="callout err" role="alert">${esc(S.err)}</div>`;
@@ -277,374 +450,24 @@ function banner(){
   if(S.busy)h+=`<div class="card flat"><div class="row between"><span><span class="spin"></span> ${esc(S.busy.msg)}</span><button class="btn sm" data-act="stop">إيقاف</button></div></div>`;
   return h;
 }
-function snapPicker(id,sel0){
-  const l=[...sortedSnaps()].reverse();
-  return `<label class="f" for="${id}" style="max-width:300px">الفترة<select id="${id}" data-sel="${id}">${l.map(s=>`<option value="${esc(s.id)}" ${s.id===sel0?'selected':''}>${esc(s.label||s.date||'فترة')}</option>`).join('')}</select></label>`;
-}
-const noSnap=()=>`<div class="card empty"><h3>محتاج فترة واحدة على الأقل</h3><p class="muted">سجّل أرقام أول فترة (حتى لو ناقصة) وبعدها كل الشاشات هتشتغل.</p><button class="btn primary" data-act="tab" data-id="snaps">سجّل فترة</button></div>`;
-
-/* ---------- dashboard ---------- */
-function viewDash(){
-  const b=curBrand(),s=snapById(S.snapId);
-  if(!s)return noSnap();
-  const prev=prevOf(s),all=sortedSnaps(),A=s.analysis||{},hl=A.health||{};
-  let h=`<div class="card"><div class="row between">${snapPicker('dashSel',S.snapId)}<span class="muted small">${prev?'مقارنة بـ '+esc(prev.label):'أول فترة مسجلة'} · ${esc(b.industry||'')}</span></div></div>`;
-  h+=`<div class="card"><div class="hero"><div>${ring(hl.overall,'الصحة العامة')}</div><div style="display:flex;flex-direction:column;gap:10px;min-width:0">
-   ${A.summary?`<p>${esc(A.summary)}</p>`:`<div class="callout">لسه ما اتعملش تحليل للفترة دي. شغّله من تبويب التحليل عشان تظهر الدرجات والخلاصة هنا.</div>`}
-   ${[['social','السوشيال'],['website','الموقع'],['content','المحتوى'],['ads_readiness','جاهزية الإعلانات'],['brand','قوة البراند']].filter(([k])=>hl[k]!=null).map(([k,l])=>`<div class="mini"><span>${l}</span>${bar10(hl[k])}<b>${nf(hl[k])}</b></div>`).join('')}
-  </div></div></div>`;
-  const keys=['d.followers','eng','reach','visits','leads','sales','revenue','d.roas','d.cpl','d.cpa','d.ctr','d.conv'];
-  const ks=keys.filter(k=>getM(s,k)!=null||getM(prev,k)!=null);
-  h+=ks.length?`<div class="grid kp">${ks.map(k=>{const m=MM[k],c=getM(s,k),p=getM(prev,k);return `<div class="kpi"><span class="muted small">${esc(m.l)}</span><span class="kv">${fmtV(m,c)}</span><span class="small">${delta(c,p,m)}</span>${spark(all.map(x=>getM(x,k)))}</div>`}).join('')}</div>`
-   :`<div class="callout">مفيش أرقام متسجلة للفترة دي. افتح تبويب الفترات وسجّل المتابعين والأداء عشان تظهر المؤشرات.</div>`;
-  h+=`<div class="grid w2"><div class="card"><h3>قمع التحويل</h3>${funnel(s)}</div><div class="card"><h3>توزيع المتابعين</h3>${followersBars(s)}</div></div>`;
-  h+=goalsCard(b,s);
-  const imp=ARR(A.improvements).filter(i=>i.priority==='عالية').slice(0,3);
-  h+=`<div class="grid w2"><div class="card"><div class="row between"><h3>أهم الأولويات</h3><button class="btn sm" data-act="tab" data-id="plan">خطة العمل</button></div>
-   ${imp.length?imp.map((i,ix)=>`<div class="task"><strong>${esc(i.action)}</strong><span class="muted small">${esc(i.why)}</span><div class="row"><span class="pill bad">عالية</span><button class="btn sm" data-act="addtask" data-id="${ix}" data-k="high">+ أضف للخطة</button></div></div>`).join(''):'<p class="muted small">هتظهر بعد التحليل.</p>'}</div>
-   <div class="card"><h3>SWOT في سطر</h3>${swotGlance(A.swot)}</div></div>`;
-  h+=`<div class="grid w2"><div class="card"><div class="row between"><h3>المنافسين</h3><button class="btn sm" data-act="tab" data-id="comps">كل المنافسين</button></div>
-   ${S.comps.length?S.comps.slice(0,4).map(c=>`<div class="task"><div class="row between"><strong>${esc(c.name)}</strong><span class="chip">${esc(c.type||'')}</span></div><span class="small muted">${esc(c.edge||c.why||'')}</span></div>`).join(''):`<p class="muted small">لسه مفيش منافسين. روح لتبويب المنافسين وضيفهم أو اطلب اقتراحات.</p>`}</div>
-   <div class="card"><div class="row between"><h3>تقدم خطة العمل</h3><button class="btn sm" data-act="tab" data-id="plan">فتح</button></div>${taskProgress()}</div></div>`;
-  return h;
-}
-function followersBars(s){
-  const v=PLAT.slice(0,6).map(([k,l])=>({l,v:num((s.followers||{})[k])})).filter(x=>x.v!=null);
-  if(!v.length)return '<p class="muted small">مفيش أرقام متابعين متسجلة.</p>';
-  const mx=Math.max(...v.map(x=>x.v))||1;
-  return v.map(x=>`<div class="mini"><span>${x.l}</span><div class="meter"><i style="width:${Math.max(3,x.v/mx*100)}%"></i></div><b>${cmpn(x.v)}</b></div>`).join('');
-}
-function goalsCard(b,s){
-  const G=b.goals||{};const rows=[['d.followers','المتابعين','followers'],['eng','التفاعل %','eng'],['leads','الليدز','leads'],['sales','المبيعات','sales'],['revenue','الإيراد','revenue']]
-   .map(([k,l,gk])=>({l,m:MM[k],t:num(G[gk]),c:getM(s,k)})).filter(x=>x.t);
-  if(!rows.length)return `<div class="card"><div class="row between"><h3>الأهداف</h3><button class="btn sm" data-act="tab" data-id="profile">حدد أهدافك</button></div><p class="muted small">حط أهداف الفترة في ملف البراند وهتتابع التقدم هنا.</p></div>`;
-  return `<div class="card"><h3>التقدم نحو الأهداف</h3>${rows.map(x=>{const p=x.c==null?0:x.c/x.t*100;const c=p>=90?'good':p>=50?'warn':'bad';
-   return `<div class="mini" style="grid-template-columns:90px 1fr 120px"><span>${x.l}</span><div class="meter ${c}"><i style="width:${Math.min(100,p)}%"></i></div><span class="small">${fmtV(x.m,x.c)} / ${fmtV(x.m,x.t)}</span></div>`}).join('')}</div>`;
-}
-function swotGlance(sw){
-  if(!sw)return '<p class="muted small">هيظهر بعد التحليل.</p>';
-  const q=[['القوة','strengths','good'],['الضعف','weaknesses','bad'],['الفرص','opportunities','info'],['التهديدات','threats','warn']];
-  return q.map(([l,k,c])=>`<div class="row"><span class="pill ${c}">${l} · ${ARR(sw[k]).length}</span><span class="small">${esc(itemText(ARR(sw[k])[0]))}</span></div>`).join('');
-}
-function taskProgress(){
-  const t=S.tasks;if(!t.length)return '<p class="muted small">مفيش مهام. ضيف من أولويات التحليل أو يدوي.</p>';
-  const d=t.filter(x=>x.status==='done').length,w=t.filter(x=>x.status==='doing').length;
-  return `<div class="meter good"><i style="width:${d/t.length*100}%"></i></div><p class="small">${d} تمت · ${w} جارية · ${t.length-d-w} للتنفيذ</p>`;
-}
-
-/* ---------- analysis ---------- */
-const SUBS=[['core','نظرة عامة'],['swot','SWOT'],['buyers','المشترين'],['ads','الإعلانات'],['plan','التطوير']];
-function hasSec(A,k){return k==='core'?!!A.summary:k==='swot'?!!A.swot:k==='buyers'?!!A.buyers:k==='ads'?!!(A.adsPlan||ARR(A.ads).length):!!ARR(A.improvements).length}
-function secHead(k,title){return `<div class="row between"><h2>${title}</h2>${S.hasSample?`<button class="btn sm" data-act="gensec" data-id="${k}" ${S.busy?'disabled':''}>إعادة توليد</button>`:''}</div>`}
-function secEmpty(k,title){return `<div class="card empty"><h3>${title} لسه ما اتولّدش</h3><p class="muted">كل قسم بيتولد ويتحفظ لوحده، فلو قسم فشل تعيده من غير ما تخسر الباقي.</p>${S.hasSample?`<button class="btn primary" data-act="gensec" data-id="${k}" ${S.busy?'disabled':''}>ولّد ${title}</button>`:''}</div>`}
-function viewAnalysis(){
-  const s=snapById(S.snapId);if(!s)return noSnap();
-  const A=s.analysis||{};
-  let h=`<div class="card"><div class="row between">${snapPicker('anaSel',S.snapId)}<div class="row">${S.hasSample?`<button class="btn primary" data-act="analyze" ${S.busy?'disabled':''}>${Object.keys(A).length?'أعد التحليل الشامل':'ابدأ التحليل الشامل'}</button>`:'<span class="muted small">التحليل محتاج Claude.</span>'}</div></div>
-   <div class="subtabs">${SUBS.map(([k,l])=>`<button class="pilltab" aria-pressed="${S.sub===k}" data-act="sub" data-id="${k}">${l}${hasSec(A,k)?' ✓':''}</button>`).join('')}</div>
-   <p class="muted small">التحليل بيبني على اللي مسجل في الملف ومعرفة Claude بالصناعة. مش بيفتح الصفحات ولا بيسحب أرقام لايف، وأي حكم عام بيتعلّم "افتراض". لتحليل أدق: الصق نصوص صفحاتك أو ارفع لقطات شاشة في تبويب الفترات.</p></div>`;
-  if(!hasSec(A,S.sub))return h+secEmpty(S.sub,SUBS.find(x=>x[0]===S.sub)[1]);
-  return h+({core:anaCore,swot:anaSwot,buyers:anaBuyers,ads:anaAds,plan:anaPlan})[S.sub](A);
-}
-function anaCore(A){
-  const hl=A.health||{},w=A.website||{};
-  return `<div class="card">${secHead('core','الخلاصة والصحة العامة')}<p>${esc(A.summary)}</p>
-   <div class="grid kp">${[['overall','العامة'],['social','السوشيال'],['website','الموقع'],['content','المحتوى'],['ads_readiness','الإعلانات'],['brand','البراند']].filter(([k])=>hl[k]!=null).map(([k,l])=>`<div style="display:flex;justify-content:center">${ring(hl[k],l)}</div>`).join('')}</div>
-   ${ARR(A.data_gaps).length?`<div class="callout"><strong>بيانات ناقصة تحسّن التحليل لو اتسجلت:</strong>${list(A.data_gaps)}</div>`:''}</div>
-   <div class="card"><h2>صفحات السوشيال</h2><div class="grid">${ARR(A.social).map(p=>`<div class="card flat"><div class="row between"><h3>${esc(p.platform)}</h3>${p.score!=null?`<span class="chip">${esc(p.score)}/10</span>`:''}</div><p>${esc(p.observations)}</p><p class="small"><strong>الخطوة الجاية:</strong> ${esc(p.next_step)}</p></div>`).join('')||'<span class="muted">مفيش صفحات.</span>'}</div></div>
-   <div class="card"><div class="row between"><h2>الموقع الإلكتروني</h2><span class="pill ${w.has_site?'good':'warn'}">${w.has_site?'موجود':'غير موجود'}</span></div><p>${esc(w.assessment)}</p>${list(w.recommendations)}</div>`;
-}
-function anaSwot(A){
-  const sw=A.swot,q=[['S','القوة','strengths','s'],['W','الضعف','weaknesses','w'],['O','الفرص','opportunities','o'],['T','التهديدات','threats','t']];
-  const tw=sw.tows||{};
-  return `${secHead('swot','تحليل SWOT')}${sw.key_insight?`<div class="callout info"><strong>الخلاصة:</strong> ${esc(sw.key_insight)}</div>`:''}
-  <div class="swotgrid">${q.map(([L,l,k,c])=>`<div class="sw ${c}"><h3><span class="ltr">${L}</span>${l} <span class="muted small">(${ARR(sw[k]).length})</span></h3>${list(sw[k])}</div>`).join('')}</div>
-  <div class="card"><h3>استراتيجيات مقترحة من تقاطع الخانات (TOWS)</h3><div class="grid w2">
-   ${[['so','نستخدم القوة عشان نستغل الفرص'],['wo','نعالج الضعف عشان نستغل الفرص'],['st','نستخدم القوة عشان نواجه التهديدات'],['wt','نقلل الضعف ونتجنب التهديدات']].map(([k,l])=>`<div class="card flat"><h4>${l}</h4>${list(tw[k])}</div>`).join('')}</div></div>
-  <p class="muted small">علامة "افتراض" معناها إن النقطة مبنية على معرفة عامة بالصناعة مش على بيانات مسجلة للبراند.</p>`;
-}
-function anaBuyers(A){
-  const by=A.buyers;
-  return `<div class="card">${secHead('buyers','سلوك المشترين')}<div class="grid">${ARR(by.segments).map(sg=>`<div class="card flat"><h3>${esc(sg.name)}</h3>${sg.size_hint?`<span class="chip">${esc(sg.size_hint)}</span>`:''}
-   <p class="small"><strong>دوافعهم:</strong> ${esc(STR(sg.motives))}</p><p class="small"><strong>اعتراضاتهم:</strong> ${esc(STR(sg.objections))}</p>
-   <p class="small"><strong>بيدوّروا فين:</strong> ${esc(STR(sg.preferred_channels||sg.channels))}</p><p class="small"><strong>اللي بيحسم القرار:</strong> ${esc(STR(sg.decision_trigger||sg.trigger))}</p>
-   ${ARR(sg.hooks).length?`<h4>رسائل تشتغل معاهم</h4>${list(sg.hooks)}`:''}</div>`).join('')}</div></div>
-  ${ARR(by.journey).length?`<div class="card"><h3>رحلة الشراء</h3><div class="tablewrap"><table><tr><th>المرحلة</th><th>تفكيره</th><th>المحتوى المناسب</th><th>القناة</th><th>مؤشر</th></tr>${ARR(by.journey).map(j=>`<tr><td><strong>${esc(j.stage)}</strong></td><td>${esc(j.mindset)}</td><td>${esc(j.content)}</td><td>${esc(j.channel)}</td><td>${esc(j.kpi)}</td></tr>`).join('')}</table></div></div>`:''}
-  <div class="card"><h3>ملاحظات على السلوك</h3>${list(by.behavior_notes)}${ARR(by.barriers).length?`<h4>عوائق الشراء</h4>${list(by.barriers)}`:''}</div>`;
-}
-function anaAds(A){
-  const P=A.adsPlan||{},pl=ARR(P.platforms).length?ARR(P.platforms):ARR(A.ads);
-  return `<div class="card">${secHead('ads','الإعلانات المناسبة للبراند')}<div class="grid">${pl.map(a=>`<div class="card flat"><div class="row between"><h3>${esc(a.platform||a.name)}</h3>${a.budget_share_pct!=null?`<span class="chip">${esc(a.budget_share_pct)}% من الميزانية</span>`:''}</div>
-   ${a.funnel_stage?`<span class="pill info">${esc(a.funnel_stage)}</span>`:''}<p class="small"><strong>الهدف:</strong> ${esc(a.objective)}</p><p class="small"><strong>الفورمات:</strong> ${esc(STR(a.format))}</p>
-   ${a.audience?`<p class="small"><strong>الجمهور:</strong> ${esc(STR(a.audience))}</p>`:''}<p class="small"><strong>الميزة:</strong> ${esc(STR(a.advantage))}</p>
-   <h4>أفكار إعلانات</h4>${list(a.ideas)}${a.kpi_target?`<p class="small"><strong>هدف القياس:</strong> ${esc(STR(a.kpi_target))}</p>`:''}${a.budget_hint?`<p class="small muted">${esc(a.budget_hint)}</p>`:''}</div>`).join('')}</div></div>
-  ${ARR(P.testing_plan).length?`<div class="card"><h3>خطة اختبار الإعلانات</h3>${list(P.testing_plan)}</div>`:''}
-  ${P.retargeting?`<div class="card"><h3>إعادة الاستهداف</h3><p>${esc(P.retargeting)}</p></div>`:''}`;
-}
-function anaPlan(A){
-  const im=ARR(A.improvements);
-  return `<div class="card">${secHead('plan','اقتراحات التطوير')}
-   <div class="row"><button class="btn sm" data-act="addtask" data-k="all">+ أضف كل الاقتراحات لخطة العمل</button></div>
-   <div class="tablewrap"><table><tr><th>الأولوية</th><th>الإجراء</th><th>ليه</th><th>مؤشر النجاح</th><th>الجهد/الأثر</th><th></th></tr>
-   ${im.map((i,ix)=>`<tr><td><span class="pill ${pillFor(i.priority)}">${esc(i.priority)}</span></td><td>${esc(i.action)}</td><td>${esc(i.why)}</td><td>${esc(i.kpi)}</td><td class="num">${esc(i.effort||'')} / ${esc(i.impact||'')}${i.timeframe?'<br><span class="muted small">'+esc(i.timeframe)+'</span>':''}</td><td><button class="btn sm" data-act="addtask" data-id="${ix}" data-k="one">+ خطة</button></td></tr>`).join('')}</table></div>
-   ${ARR(A.quick_wins).length?`<h4>مكاسب سريعة</h4>${list(A.quick_wins)}`:''}
-   ${ARR(A.kpis).length?`<h4>مؤشرات تتابعها كل فترة</h4><div class="row">${ARR(A.kpis).map(k=>`<span class="chip">${esc(STR(k))}</span>`).join('')}</div>`:''}</div>`;
-}
-
-/* ---------- competitors ---------- */
-const CC=[['مصر','EG'],['سعود','SA'],['إمارات','AE'],['امارات','AE'],['كويت','KW'],['قطر','QA'],['بحرين','BH'],['عمان','OM'],['أردن','JO'],['اردن','JO'],['لبنان','LB'],['مغرب','MA'],['تونس','TN'],['جزائر','DZ'],['عراق','IQ']];
-function ccode(b){const c=(b&&b.country)||'';for(const [k,v] of CC)if(c.includes(k))return v;return 'EG'}
-const adLib=(b,n)=>`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${ccode(b)}&q=${encodeURIComponent(n)}&search_type=keyword_unordered&media_type=all`;
-const googleQ=q=>`https://www.google.com/search?q=${encodeURIComponent(q)}`;
-const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
-function compMetrics(c){return {followers:c.fol??null,engagement_pct:c.eng??null,posts_per_week:c.ppw??null,price_level_1to5:c.price??null,active_ads:c.ads??null}}
-function compForm(c){
-  const n=c==='new';c=n?{}:c;
-  return `<div class="card"><h2>${n?'منافس جديد':'تعديل المنافس'}</h2><div class="grid">
-   ${fld('c_name','اسم المنافس *',c.name)}${sel('c_type','النوع',['مباشر','غير مباشر'],c.type||'مباشر')}${fld('c_url','رابط صفحته أو موقعه',c.url,{type:'url',ph:'https://'})}</div>
-   ${fld('c_why','ليه هو منافس؟',c.why,{area:1})}
-   <div class="grid">${fld('c_edge','نقطة قوته',c.edge,{area:1})}${fld('c_weak','نقطة ضعفه',c.weak,{area:1})}${fld('c_open','فرصتك قدامه',c.open,{area:1})}</div>
-   <h3>أرقام للمقارنة (اختياري)</h3><div class="grid kp">${fld('c_fol','المتابعين',c.fol,{type:'number'})}${fld('c_eng','التفاعل %',c.eng,{type:'number'})}${fld('c_ppw','بوستات/أسبوع',c.ppw,{type:'number'})}${fld('c_price','مستوى السعر 1-5',c.price,{type:'number'})}${fld('c_ads','إعلانات نشطة',c.ads,{type:'number',hint:'من مكتبة الإعلانات'})}</div>
-   ${fld('c_notes','ملاحظات',c.notes,{area:1})}
-   <div class="row"><button class="btn primary" data-act="compsave">حفظ</button><button class="btn" data-act="compcancel">إلغاء</button></div></div>`;
-}
-function viewComps(){
-  const b=curBrand(),s=snapById(S.snapId);
-  let h=`<div class="card"><h2>المنافسين</h2>
-   <p class="muted small">الأداة مش بتتصفح الإنترنت، فالمنافسين المقترحين من معرفة Claude بالسوق وبيتعلّموا بدرجة ثقة. اتأكد منهم بالروابط (مكتبة إعلانات ميتا وبحث جوجل) وعدّل أو احذف أي اسم مش مظبوط.</p>
-   <div class="row"><button class="btn primary" data-act="compnew">+ أضف منافس</button></div>
-   ${S.hasSample?`<div class="grid">${fld('cs_hint','تلميح للاقتراح (اختياري)',null,{ph:'مثال: براندات هوديز مطبوعة بسعر 500-900 جنيه على إنستجرام'})}</div>
-   <div class="row"><button class="btn" data-act="compfind" ${S.busy?'disabled':''}>اقترح منافسين بالذكاء الاصطناعي</button></div>`:''}
-   ${ARR(b.compSearch).length?`<div><span class="muted small">عبارات بحث تلاقي بيها منافسين تانيين (بتفتح جوجل):</span><div class="row">${ARR(b.compSearch).map(q=>`<a class="chip" href="${esc(googleQ(q))}" target="_blank" rel="noopener">${esc(q)}</a>`).join('')}</div></div>`:''}</div>`;
-  if(S.editComp)h+=compForm(S.editComp==='new'?'new':(S.comps.find(c=>c.id===S.editComp)||'new'));
-  if(!S.comps.length&&!S.editComp)h+=`<div class="card empty"><h3>لسه مفيش منافسين</h3><p class="muted">ضيف منافس تعرفه، أو اطلب اقتراحات. وبعدها اضغط "تحليل معمّق" على أي منافس.</p></div>`;
-  h+=`<div class="grid w2">${S.comps.map(c=>{
-    const conf={high:['good','ثقة عالية'],medium:['warn','ثقة متوسطة'],low:['bad','ثقة منخفضة']}[c.confidence];const d=c.deep;
-    return `<div class="card"><div class="row between"><h3>${esc(c.name)}</h3><div class="row"><span class="chip">${esc(c.type||'')}</span>${conf?`<span class="pill ${conf[0]}">${conf[1]}</span>`:''}${c.source==='ai'?'<span class="chip">مقترح</span>':''}</div></div>
-    ${c.why?`<p class="small"><strong>ليه منافس:</strong> ${esc(c.why)}</p>`:''}${c.edge?`<p class="small"><strong>قوته:</strong> ${esc(c.edge)}</p>`:''}${c.weak?`<p class="small"><strong>ضعفه:</strong> ${esc(c.weak)}</p>`:''}${c.open?`<p class="small"><strong>فرصتك:</strong> ${esc(c.open)}</p>`:''}
-    ${c.notes?`<p class="small muted">${esc(c.notes)}</p>`:''}
-    <div class="row">${safeUrl(c.url)?`<a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">فتح الصفحة</a>`:''}
-     <a class="btn sm" href="${esc(adLib(b,c.name))}" target="_blank" rel="noopener">إعلاناته (ميتا)</a>
-     <a class="btn sm" href="${esc(googleQ(c.name+' '+(b.country||'')))}" target="_blank" rel="noopener">بحث جوجل</a></div>
-    ${d?`<details><summary>التحليل المعمّق</summary><div class="small" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"><p><strong>التمركز:</strong> ${esc(d.positioning)}</p><p><strong>المحتوى:</strong> ${esc(d.content_approach)}</p><p><strong>الإعلانات:</strong> ${esc(d.ads_approach)}</p><p><strong>التسعير:</strong> ${esc(d.pricing_view)}</p><h4>إزاي تتفوق عليه</h4>${list(d.how_to_win)}<h4>راقب</h4>${list(d.watch)}</div></details>`:''}
-    <div class="row">${S.hasSample?`<button class="btn sm" data-act="compdeep" data-id="${esc(c.id)}" ${S.busy?'disabled':''}>${d?'أعد التحليل':'تحليل معمّق'}</button>`:''}<button class="btn sm" data-act="compedit" data-id="${esc(c.id)}">تعديل</button><button class="btn sm danger" data-act="compdel" data-id="${esc(c.id)}">${S.confirm==='c'+c.id?'تأكيد الحذف':'حذف'}</button></div></div>`}).join('')}</div>`;
-  if(S.comps.length){
-    const me=s?{name:b.name+' (أنت)',fol:getM(s,'d.followers'),eng:num(s.eng),ppw:s.posts!=null?num(s.posts)/4.3:null}:null;
-    const rows=[...(me?[me]:[]),...S.comps];const mx=Math.max(1,...rows.map(r=>num(r.fol)||0));
-    h+=`<div class="card"><h2>مقارنة بالأرقام</h2><div class="tablewrap"><table><tr><th>البراند</th><th>المتابعين</th><th>التفاعل %</th><th>بوستات/أسبوع</th><th>مستوى السعر</th><th>إعلانات نشطة</th></tr>
-     ${rows.map((r,i)=>`<tr ${i===0&&me?'class="tot"':''}><td>${esc(r.name)}</td><td class="num">${cmpn(num(r.fol))}</td><td class="num">${nf(num(r.eng))}</td><td class="num">${nf(r.ppw!=null?Math.round(r.ppw*10)/10:null)}</td><td class="num">${nf(num(r.price))}</td><td class="num">${nf(num(r.ads))}</td></tr>`).join('')}</table></div>
-     <h4>حجم المتابعين</h4>${rows.filter(r=>num(r.fol)).map(r=>`<div class="mini" style="grid-template-columns:140px 1fr 50px"><span>${esc(r.name)}</span><div class="meter"><i style="width:${Math.max(3,num(r.fol)/mx*100)}%"></i></div><b>${cmpn(num(r.fol))}</b></div>`).join('')||'<p class="muted small">ضيف أرقام المتابعين للمنافسين عشان يظهر الرسم.</p>'}</div>`;
-    h+=`<div class="card"><div class="row between"><h2>موقفك قصاد المنافسين</h2>${S.hasSample?`<button class="btn primary" data-act="compgap" ${S.busy||!s?'disabled':''}>حلّل الفجوات والفرص</button>`:''}</div>
-     ${S.stream&&S.busy&&S.busy.kind==='compgap'?`<div class="md" id="stream">${md(S.stream)}</div>`:(b.compGap?`<span class="muted small">${esc(b.compGap.date)}</span><div class="md">${md(b.compGap.text)}</div>`:'<p class="muted small">هيتحفظ هنا بعد ما تشغّله.</p>')}</div>`;
-  }
-  return h;
-}
-
-/* ---------- periods ---------- */
-function snapForm(s){
-  const n=s==='new';s=n?{}:s;const f=s.followers||{};
-  return `<div class="card"><h2>${n?'فترة جديدة':'تعديل الفترة'}</h2>
-   ${S.hasSample&&S.canImg?`<div class="callout info"><strong>اختصار:</strong> ارفع لقطة شاشة من Insights أو صفحة الإعلانات وClaude يملّى الأرقام. راجعها قبل الحفظ.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="shotpick" ${S.busy?'disabled':''}>رفع لقطة شاشة</button><input id="shotFile" type="file" accept="image/*" multiple></div></div>`:''}
-   <div class="grid">${fld('s_label','اسم الفترة *',s.label,{ph:'نوفمبر 2026'})}${fld('s_date','تاريخ القياس',s.date||today(),{type:'date'})}</div>
-   <h3>المتابعين</h3><div class="grid kp">${PLAT.slice(0,6).map(([k,l])=>fld('s_f_'+k,l,f[k],{type:'number'})).join('')}</div>
-   <h3>الأداء والإعلانات</h3><div class="grid kp">${[['eng','التفاعل %'],['posts','عدد البوستات'],['reach','الوصول'],['impressions','مرات الظهور'],['clicks','النقرات'],['visits','زيارات الموقع'],['spend','الصرف الإعلاني'],['leads','ليدز / رسائل'],['sales','طلبات / مبيعات'],['revenue','إيراد المبيعات']].map(([k,l])=>fld('s_'+k,l,s[k],{type:'number'})).join('')}</div>
-   ${fld('s_page','نصوص من الصفحات أو الموقع (اختياري)',s.pageText,{area:1,hint:'الصق البايو، آخر الكابشنات، أسماء المنتجات والأسعار، سياسة الشحن. كل ما تدّي تفاصيل أكتر التحليل يبقى أدق.'})}
-   ${fld('s_notes','ملاحظات الفترة',s.notes,{area:1,ph:'حملات اشتغلت، عروض، مواسم، مشاكل'})}
-   <div class="row"><button class="btn primary" data-act="snapsave">حفظ الفترة</button><button class="btn" data-act="snapcancel">إلغاء</button></div></div>`;
-}
-function viewSnaps(){
-  const list_=[...sortedSnaps()].reverse();
-  let h=S.editSnap?snapForm(S.editSnap==='new'?'new':snapById(S.editSnap)||'new'):`<div class="row"><button class="btn primary" data-act="snapnew">+ فترة جديدة</button></div>`;
-  if(!list_.length&&!S.editSnap)h+=`<div class="card empty"><h3>لسه مفيش فترات</h3><p class="muted">أضف أول قياس. كل فترة بتتخزن لوحدها وبعدين تقارنها بالفترات اللي قبلها.</p></div>`;
-  h+=list_.map(s=>{
-    const chips=['d.followers','eng','reach','visits','leads','sales','revenue','spend','d.roas'].map(k=>{const v=getM(s,k);return v==null?'':`<span class="chip">${esc(MM[k].l)}: ${fmtV(MM[k],v)}</span>`}).join(' ');
-    return `<div class="card"><div class="row between"><div><h3>${esc(s.label||'فترة')}</h3><span class="muted small">${esc(s.date||'')} ${s.analysis&&Object.keys(s.analysis).length?'· <span class="pill good">اتحللت</span>':''}</span></div>
-     <div class="row"><button class="btn sm primary" data-act="goanalyze" data-id="${esc(s.id)}">${s.analysis?'عرض التحليل':'حلّل الفترة'}</button><button class="btn sm" data-act="snapedit" data-id="${esc(s.id)}">تعديل</button><button class="btn sm danger" data-act="snapdel" data-id="${esc(s.id)}">${S.confirm==='del'+s.id?'تأكيد الحذف':'حذف'}</button></div></div>
-     <div class="row">${chips||'<span class="muted small">مفيش أرقام متسجلة</span>'}</div>${s.pageText?`<span class="muted small">فيه ${s.pageText.length} حرف من نصوص الصفحات</span>`:''}</div>`}).join('');
-  return h;
-}
-
-/* ---------- campaigns ---------- */
-function campForm(c){
-  const n=c==='new';c=n?{}:c;
-  return `<div class="card"><h2>${n?'حملة جديدة':'تعديل الحملة'}</h2><div class="grid">${fld('k_name','اسم الحملة *',c.name)}
-   ${sel('k_plat','المنصة',['Meta','TikTok','Google','Snapchat','YouTube','مؤثرين','عضوي','أخرى'],c.plat||'Meta')}${sel('k_status','الحالة',[['active','شغالة'],['paused','موقوفة'],['done','انتهت']],c.status||'active')}
-   ${sel('k_tag','النتيجة',[['','—'],['winner','رابحة'],['loser','خاسرة'],['test','اختبار']],c.tag||'')}${fld('k_start','البداية',c.start,{type:'date'})}${fld('k_end','النهاية',c.end,{type:'date'})}</div>
-   <div class="grid kp">${[['spend','الصرف'],['impressions','الظهور'],['clicks','النقرات'],['leads','ليدز'],['sales','مبيعات'],['revenue','الإيراد']].map(([k,l])=>fld('k_'+k,l,c[k],{type:'number'})).join('')}</div>
-   ${fld('k_notes','ملاحظات (الجمهور، الكريتيف، العرض)',c.notes,{area:1})}
-   <div class="row"><button class="btn primary" data-act="campsave">حفظ</button><button class="btn" data-act="campcancel">إلغاء</button></div></div>`;
-}
-function viewCamps(){
-  const b=curBrand();const L=[...S.camps].sort((a,z)=>(z.start||'').localeCompare(a.start||''));
-  let h=`<div class="card"><div class="row between"><div><h2>متتبع الحملات</h2><p class="muted small">سجّل كل حملة بأرقامها والأداة تحسب CTR وCPL وCPA وROAS.</p></div><button class="btn primary" data-act="campnew">+ حملة</button></div></div>`;
-  if(S.editCamp)h+=campForm(S.editCamp==='new'?'new':S.camps.find(c=>c.id===S.editCamp)||'new');
-  if(!L.length)return h+`<div class="card empty"><h3>لسه مفيش حملات</h3></div>`;
-  const T={};['spend','impressions','clicks','leads','sales','revenue'].forEach(k=>T[k]=L.reduce((a,c)=>a+(num(c[k])||0),0));const tc=calc(T);
-  const roasPill=r=>r==null?'—':`<span class="pill ${r>=3?'good':r>=1?'warn':'bad'}">${nf(r)}x</span>`;
-  h+=`<div class="card"><div class="tablewrap"><table><tr><th>الحملة</th><th>المنصة</th><th>الحالة</th><th>الصرف</th><th>ليدز</th><th>مبيعات</th><th>الإيراد</th><th>CTR</th><th>CPL</th><th>CPA</th><th>ROAS</th><th></th></tr>
-   ${L.map(c=>{const k=calc(c);return `<tr><td><strong>${esc(c.name)}</strong>${c.tag?` <span class="pill ${c.tag==='winner'?'good':c.tag==='loser'?'bad':'info'}">${({winner:'رابحة',loser:'خاسرة',test:'اختبار'})[c.tag]}</span>`:''}<br><span class="muted small">${esc(c.start||'')}</span></td><td>${esc(c.plat)}</td><td>${({active:'شغالة',paused:'موقوفة',done:'انتهت'})[c.status]||''}</td>
-    <td class="num">${cmpn(num(c.spend))}</td><td class="num">${cmpn(num(c.leads))}</td><td class="num">${cmpn(num(c.sales))}</td><td class="num">${cmpn(num(c.revenue))}</td><td class="num">${k.ctr==null?'—':nf(k.ctr)+'%'}</td><td class="num">${cmpn(k.cpl)}</td><td class="num">${cmpn(k.cpa)}</td><td>${roasPill(k.roas)}</td>
-    <td><div class="row"><button class="btn sm" data-act="campedit" data-id="${esc(c.id)}">تعديل</button><button class="btn sm danger" data-act="campdel" data-id="${esc(c.id)}">${S.confirm==='k'+c.id?'تأكيد':'حذف'}</button></div></td></tr>`}).join('')}
-   <tr class="tot"><td>الإجمالي</td><td></td><td></td><td class="num">${cmpn(T.spend)}</td><td class="num">${cmpn(T.leads)}</td><td class="num">${cmpn(T.sales)}</td><td class="num">${cmpn(T.revenue)}</td><td class="num">${tc.ctr==null?'—':nf(tc.ctr)+'%'}</td><td class="num">${cmpn(tc.cpl)}</td><td class="num">${cmpn(tc.cpa)}</td><td>${roasPill(tc.roas)}</td><td></td></tr></table></div>
-   <p class="muted small">ألوان ROAS إرشادية (3 فأكتر أخضر، من 1 لـ 3 أصفر). الحد الحقيقي للربح بيعتمد على هامشك.</p></div>`;
-  const byP={};L.forEach(c=>{const p=c.plat||'أخرى';byP[p]=byP[p]||{spend:0,revenue:0};byP[p].spend+=num(c.spend)||0;byP[p].revenue+=num(c.revenue)||0});
-  const mx=Math.max(1,...Object.values(byP).map(x=>x.spend));
-  h+=`<div class="grid w2"><div class="card"><h3>الصرف حسب المنصة</h3>${Object.entries(byP).map(([p,x])=>`<div class="mini" style="grid-template-columns:90px 1fr 70px"><span>${esc(p)}</span><div class="meter"><i style="width:${Math.max(3,x.spend/mx*100)}%"></i></div><b>${cmpn(x.spend)}</b></div>`).join('')}</div>
-   <div class="card"><div class="row between"><h3>قراءة الحملات</h3>${S.hasSample?`<button class="btn primary" data-act="campai" ${S.busy?'disabled':''}>حلّل واقترح</button>`:''}</div>
-   ${S.stream&&S.busy&&S.busy.kind==='campai'?`<div class="md" id="stream">${md(S.stream)}</div>`:(b.campInsight?`<span class="muted small">${esc(b.campInsight.date)}</span><div class="md">${md(b.campInsight.text)}</div>`:'<p class="muted small">هيظهر هنا بعد التشغيل.</p>')}</div></div>`;
-  return h;
-}
-
-/* ---------- action plan ---------- */
-function viewPlan(){
-  const cols=[['todo','للتنفيذ'],['doing','جاري'],['done','تم']];
-  let h=`<div class="card"><div class="row between"><div><h2>خطة العمل</h2><p class="muted small">حوّل اقتراحات التحليل لمهام وتابع حالتها من فترة للتانية.</p></div></div>
-   <div class="grid kp">${fld('t_title','مهمة جديدة',null,{ph:'اكتب المهمة'})}${sel('t_pri','الأولوية',['عالية','متوسطة','منخفضة'],'متوسطة')}${fld('t_due','الموعد',null,{type:'date'})}</div>
-   <div class="row"><button class="btn primary" data-act="tasksave">+ أضف</button></div>${taskProgress()}</div>`;
-  h+=`<div class="kan">${cols.map(([st,l])=>{const L=S.tasks.filter(t=>(t.status||'todo')===st).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
-   return `<div class="card"><h3>${l} <span class="muted small">(${L.length})</span></h3>${L.map(t=>`<div class="task"><strong>${esc(t.title)}</strong>${t.why?`<span class="small muted">${esc(t.why)}</span>`:''}${t.kpi?`<span class="small">مؤشر: ${esc(t.kpi)}</span>`:''}
-    <div class="row"><span class="pill ${pillFor(t.priority)}">${esc(t.priority||'')}</span>${t.due?`<span class="chip">${esc(t.due)}</span>`:''}</div>
-    <div class="row">${cols.filter(c=>c[0]!==st).map(c=>`<button class="btn sm" data-act="taskmove" data-id="${esc(t.id)}" data-k="${c[0]}">${c[1]}</button>`).join('')}<button class="btn sm danger" data-act="taskdel" data-id="${esc(t.id)}">${S.confirm==='t'+t.id?'تأكيد':'حذف'}</button></div></div>`).join('')||'<span class="muted small">—</span>'}</div>`}).join('')}</div>`;
-  return h;
-}
-
-/* ---------- tools ---------- */
-const SEASONS=[['2026-11-27','الجمعة البيضاء (بلاك فرايداي)'],['2026-12-25','الكريسماس'],['2026-12-31','رأس السنة'],['2027-01-07','الكريسماس الشرقي'],['2027-02-08','بداية رمضان (تقريبي)'],['2027-02-14','عيد الحب'],['2027-03-09','عيد الفطر (تقريبي)'],['2027-03-21','عيد الأم'],['2027-05-16','عيد الأضحى (تقريبي)'],['2027-09-15','بداية الدراسة (تقريبي)']];
-const TS=[['adcopy','نصوص إعلانات'],['calendar','تقويم محتوى'],['budget','ميزانية وتوقعات'],['seasons','مواسم وعروض'],['keywords','هاشتاجات وكلمات']];
-function toolOut(key){return ((curBrand()||{}).tools||{})[key]}
-function genBtn(act,label){return S.hasSample?`<button class="btn primary" data-act="${act}" ${S.busy?'disabled':''}>${label}</button>`:'<span class="muted small">محتاج Claude.</span>'}
-function viewTools(){
-  const b=curBrand();
-  let h=`<div class="card"><div class="subtabs">${TS.map(([k,l])=>`<button class="pilltab" aria-pressed="${S.tsub===k}" data-act="tsub" data-id="${k}">${l}</button>`).join('')}</div></div>`;
-  const o=toolOut(S.tsub);
-  if(S.tsub==='adcopy'){
-    h+=`<div class="card"><h2>صانع نصوص الإعلانات</h2><div class="grid">${sel('ac_plat','المنصة',['Meta (فيسبوك وإنستجرام)','TikTok','Google Search','Snapchat'],'Meta (فيسبوك وإنستجرام)')}${sel('ac_goal','الهدف',['مبيعات','ليدز / رسائل','زيارات','وعي','إعادة استهداف'],'مبيعات')}${sel('ac_tone','النبرة',['عامية مصرية','رسمية','شبابية مرحة','فاخرة'],'عامية مصرية')}${sel('ac_n','عدد النسخ',['3','5','8'],'5')}</div>
-     ${fld('ac_offer','المنتج / العرض',null,{area:1,ph:'مثال: هودي مطبوع بسعر 650 جنيه، شحن مجاني فوق 1000'})}<div class="row">${genBtn('gen_adcopy','اكتب الإعلانات')}</div></div>`;
-    if(o&&ARR(o.items).length)h+=`<div class="grid">${o.items.map(i=>`<div class="card"><div class="row between"><h3>${esc(i.angle)}</h3><button class="btn sm" data-act="copyad" data-id="${esc(String(o.items.indexOf(i)))}">نسخ</button></div><p><strong>${esc(i.headline)}</strong></p><p class="small">${esc(i.primary_text)}</p><p class="small muted">${esc(i.description||'')}</p><div class="row"><span class="chip">CTA: ${esc(i.cta)}</span></div><p class="small"><strong>فكرة الكريتيف:</strong> ${esc(i.creative_idea)}</p><p class="small muted">${esc(i.why)}</p></div>`).join('')}</div>${o.test_plan?`<div class="callout info"><strong>اختبار مقترح:</strong> ${esc(STR(o.test_plan))}</div>`:''}`;
-  }
-  if(S.tsub==='calendar'){
-    h+=`<div class="card"><h2>تقويم المحتوى</h2><div class="grid">${sel('cal_days','المدة',[['14','14 يوم'],['30','30 يوم']],'14')}${fld('cal_plats','المنصات',Object.entries((b.socials||{})).filter(([k,v])=>v&&k!=='other').map(([k])=>(PLAT.find(p=>p[0]===k)||[0,k])[1]).join('، ')||'إنستجرام، فيسبوك')}</div>
-     ${fld('cal_focus','تركيز (اختياري)',null,{area:1,ph:'منتج معين، عرض، مناسبة قريبة'})}<div class="row">${genBtn('gen_calendar','ولّد التقويم')}</div></div>`;
-    if(o&&ARR(o.items).length){const L=o.items;
-      h+=`<div class="card"><div class="row between"><h3>${L.length} يوم · ${esc(o.date)}</h3><div class="row"><button class="btn sm" data-act="calcopy">نسخ للجدول</button><button class="btn sm" data-act="calcsv">تحميل CSV</button></div></div><div class="tablewrap"><table><tr><th>اليوم</th><th>المنصة</th><th>الفورمات</th><th>العمود</th><th>الفكرة</th><th>الهوك</th><th>CTA</th></tr>${L.map(i=>`<tr><td class="num">${esc(i.day)}</td><td>${esc(i.platform)}</td><td>${esc(i.format)}</td><td>${esc(i.pillar)}</td><td>${esc(i.idea)}</td><td>${esc(i.hook)}</td><td>${esc(i.cta)}</td></tr>`).join('')}</table></div></div>`;}
-  }
-  if(S.tsub==='budget')h+=budgetView();
-  if(S.tsub==='seasons'){
-    const up=SEASONS.map(([d,l])=>({d,l,n:Math.ceil((new Date(d)-new Date(today()))/864e5)})).filter(x=>x.n>=0&&x.n<=220);
-    h+=`<div class="card"><h2>المواسم القادمة</h2><p class="muted small">التواريخ الهجرية تقريبية وبتتأكد قبل التخطيط. جهّز الحملة قبل الموسم بـ 2 إلى 3 أسابيع.</p><div class="tablewrap"><table><tr><th>المناسبة</th><th>التاريخ</th><th>فاضل</th></tr>${up.map(x=>`<tr><td>${esc(x.l)}</td><td class="num">${x.d}</td><td class="num">${x.n} يوم</td></tr>`).join('')}</table></div><div class="row">${genBtn('gen_seasons','اقترح عروض وأفكار لمواسم الصناعة دي')}</div></div>`;
-    if(o&&ARR(o.items).length)h+=`<div class="grid">${o.items.map(i=>`<div class="card"><div class="row between"><h3>${esc(i.occasion)}</h3><span class="chip">${esc(i.date||'')}</span></div><p class="small"><strong>العرض:</strong> ${esc(i.offer)}</p><p class="small"><strong>الفكرة:</strong> ${esc(i.idea)}</p><p class="small muted">القناة: ${esc(i.channel)} · ابدأ قبلها بـ ${esc(i.lead_time_days)} يوم</p></div>`).join('')}</div>`;
-  }
-  if(S.tsub==='keywords'){
-    h+=`<div class="card"><h2>هاشتاجات وكلمات بحث</h2><div class="row">${genBtn('gen_keywords','ولّد')}</div></div>`;
-    if(o&&o.hashtags)h+=`<div class="grid">${[['branded','هاشتاجات البراند'],['niche','هاشتاجات المجال'],['broad','واسعة'],['local','محلية']].map(([k,l])=>`<div class="card"><div class="row between"><h3>${l}</h3><button class="btn sm" data-act="copyht" data-id="${k}">نسخ</button></div><div class="row">${ARR(o.hashtags[k]).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div></div>`).join('')}</div>
-     <div class="card"><h3>كلمات بحث</h3><div class="tablewrap"><table><tr><th>الكلمة</th><th>النية</th><th>تستخدمها في</th></tr>${ARR(o.keywords).map(k=>`<tr><td>${esc(k.term)}</td><td>${esc(k.intent)}</td><td>${esc(k.use)}</td></tr>`).join('')}</table></div>${ARR(o.bio_suggestions).length?`<h4>اقتراحات للبايو</h4>${list(o.bio_suggestions)}`:''}</div>`;
-  }
-  return h;
-}
-function budgetDefaults(){
-  const L=sortedSnaps().slice(-3).map(s=>calc(s)),av=k=>{const v=L.map(x=>x[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
-  return {cpl:av('cpl'),conv:av('conv'),aov:av('aov')};
-}
-function budgetView(){
-  const d=budgetDefaults(),v=id=>num(S.inp[id]);
-  const B=v('bp_budget'),cpl=v('bp_cpl')??(d.cpl?Math.round(d.cpl):null),cl=v('bp_close')??(d.conv?Math.round(d.conv):null),aov=v('bp_aov')??(d.aov?Math.round(d.aov):null);
-  let out='';
-  if(B&&cpl&&cl&&aov){
-    const sc=[['متحفظ (CPL أعلى 25%)',1.25],['أساسي',1],['متفائل (CPL أقل 20%)',.8]];
-    out=`<div class="tablewrap"><table><tr><th>السيناريو</th><th>ليدز</th><th>مبيعات</th><th>الإيراد</th><th>ROAS</th><th>CPA</th></tr>${sc.map(([l,f])=>{const ld=B/(cpl*f),sl=ld*cl/100,rv=sl*aov;return `<tr><td>${l}</td><td class="num">${nf(Math.round(ld))}</td><td class="num">${nf(Math.round(sl*10)/10)}</td><td class="num">${cmpn(Math.round(rv))}</td><td class="num">${nf(Math.round(rv/B*100)/100)}x</td><td class="num">${sl?cmpn(Math.round(B/sl)):'—'}</td></tr>`}).join('')}</table></div>`;
-  }
-  const A=(snapById(S.snapId)||{}).analysis||{},pl=ARR((A.adsPlan||{}).platforms).filter(p=>p.budget_share_pct!=null);
-  const split=pl.length?pl.map(p=>[p.platform,p.budget_share_pct]):[['اختبار جمهور بارد',55],['إعادة استهداف',25],['اختبارات كريتيف',20]];
-  return `<div class="card"><h2>الميزانية والتوقعات</h2><p class="muted small">حسابات مباشرة من أرقامك. القيم الافتراضية من متوسط آخر فترات مسجلة فيها صرف وليدز، وتقدر تغيّرها.</p>
-   <div class="grid kp">${fld('bp_budget','الميزانية الشهرية',null,{type:'number'})}${fld('bp_cpl','تكلفة الليد المتوقعة',cpl,{type:'number'})}${fld('bp_close','نسبة إغلاق الليد %',cl,{type:'number'})}${fld('bp_aov','متوسط قيمة الطلب',aov,{type:'number'})}</div>
-   <div class="row"><button class="btn primary" data-act="bpcalc">احسب</button></div>${out||'<p class="muted small">دخّل الميزانية وكمّل الأرقام الناقصة واضغط احسب.</p>'}
-   <h3>توزيع مقترح للميزانية</h3>${B?split.map(([l,p])=>`<div class="mini" style="grid-template-columns:150px 1fr 110px"><span>${esc(l)}</span><div class="meter"><i style="width:${p}%"></i></div><b>${p}% · ${cmpn(Math.round(B*p/100))}</b></div>`).join(''):'<p class="muted small">هيظهر بعد إدخال الميزانية.</p>'}
-   <p class="muted small">${pl.length?'التوزيع من خطة الإعلانات في التحليل.':'توزيع عام افتراضي لحد ما تشغّل قسم الإعلانات في التحليل.'}</p></div>`;
-}
-
-/* ---------- strategy / compare ---------- */
-function viewStrat(){
-  const b=curBrand(),s=snapById(S.snapId);if(!s)return noSnap();const hist=ARR(b.strategies);
-  let h=`<div class="card"><h2>استراتيجية وخطة محتوى للنمو</h2><p class="muted small">بتتعمل عند الطلب بس، والأفضل بعد التحليل الشامل.</p>
-   <div class="grid">${snapPicker('strSel',S.snapId)}${sel('st_goal','الهدف',['زيادة الوعي والوصول','زيادة المبيعات والطلبات','جمع ليدز','بناء مجتمع وولاء','إطلاق منتج / خدمة جديدة'],'زيادة المبيعات والطلبات')}${sel('st_h','المدة',[['30','30 يوم'],['60','60 يوم'],['90','90 يوم']],'90')}${fld('st_budget','الميزانية الشهرية',null,{ph:'اختياري'})}</div>
-   ${fld('st_focus','تركيز أو قيود (اختياري)',null,{area:1,ph:'منصات معينة، فريق صغير، موسم قريب'})}
-   <div class="row">${genBtn('strategy','اعمل الاستراتيجية وخطة المحتوى')}</div></div>`;
-  if(S.stream&&S.busy&&S.busy.kind==='strategy')h+=`<div class="card md" id="stream">${md(S.stream)}</div>`;
-  h+=hist.map(x=>`<div class="card"><div class="row between"><h3>${esc(x.goal)} · ${esc(x.horizon)} يوم</h3><span class="muted small">${esc(x.date)} · ${esc(x.period||'')}</span></div><div class="md">${md(x.text)}</div></div>`).join('');
-  return h;
-}
-function viewCompare(){
-  const all=sortedSnaps();if(all.length<2)return `<div class="card empty"><h3>المقارنة محتاجة فترتين</h3><p class="muted">سجّل فترة تانية وهتظهر الجداول والرسوم هنا.</p><button class="btn primary" data-act="tab" data-id="snaps">روح للفترات</button></div>`;
-  const last=all.slice(-6),rows=METRICS.filter(m=>last.some(s=>getM(s,m.k)!=null));
-  const t=snapById(S.snapId)||all[all.length-1];
-  const base=snapById(S.cmpBase)&&S.cmpBase!==t.id?snapById(S.cmpBase):prevOf(t);
-  if(!rows.length)return `<div class="card empty"><h3>مفيش أرقام للمقارنة</h3><p class="muted">الفترات متسجلة من غير أرقام. عدّلها وضيف أرقام.</p></div>`;
-  if(!MM[S.metric]||!all.some(s=>getM(s,S.metric)!=null))S.metric=rows[0].k;
-  let h=`<div class="card"><div class="row between"><h2>تطور المؤشرات</h2><label class="f" for="metricSel" style="min-width:220px">المؤشر<select id="metricSel" data-sel="metric">${rows.map(m=>`<option value="${m.k}" ${m.k===S.metric?'selected':''}>${esc(m.l)}</option>`).join('')}</select></label></div>${lineChart(all.map(s=>({label:s.label,v:getM(s,S.metric)})),MM[S.metric].l)}</div>`;
-  h+=`<div class="card"><h2>جدول الفترات (آخر ${last.length})</h2><div class="tablewrap"><table><tr><th>المؤشر</th>${last.map(s=>`<th>${esc(s.label||s.date)}</th>`).join('')}<th>التغيير الأخير</th></tr>${rows.map(m=>{const v=last.map(s=>getM(s,m.k));return `<tr><td>${esc(m.l)}</td>${v.map(x=>`<td class="num">${fmtV(m,x)}</td>`).join('')}<td class="num">${delta(v[v.length-1],v[v.length-2],m)}</td></tr>`}).join('')}</table></div></div>`;
-  h+=`<div class="card"><h2>تحليل التغيير بين فترتين</h2><div class="row">${snapPicker('cmpTarget',t.id)}<label class="f" for="cmpBaseSel" style="max-width:300px">قارنها بـ<select id="cmpBaseSel" data-sel="cmpBase">${[...all].reverse().filter(s=>s.id!==t.id).map(s=>`<option value="${esc(s.id)}" ${base&&s.id===base.id?'selected':''}>${esc(s.label||s.date)}</option>`).join('')}</select></label>${S.hasSample?`<button class="btn primary" data-act="compare" ${S.busy?'disabled':''}>حلّل التغيير</button>`:''}</div>
-   ${S.stream&&S.busy&&S.busy.kind==='compare'?`<div class="md" id="stream">${md(S.stream)}</div>`:''}
-   ${t.comparison&&!(S.busy&&S.busy.kind==='compare')?`<div class="card flat"><div class="row between"><h3>آخر مقارنة محفوظة</h3><span class="muted small">${esc(t.comparison.date)} · مع ${esc(t.comparison.against||'')}</span></div><div class="md">${md(t.comparison.text)}</div></div>`:''}</div>`;
-  return h;
-}
-
-/* ---------- client report ---------- */
-const RCSS=`.rp{font-family:var(--f-body);line-height:1.8;color:var(--fg)}.rp h1{font-size:1.5rem;margin:0}.rp h2{font-size:1.1rem;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--accent)}.rp h3{font-size:.95rem;margin:10px 0 4px}.rp .sub{color:var(--muted);font-size:.85rem}
-.rp .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.rp .k{border:1px solid var(--line);border-radius:8px;padding:8px}.rp .k b{display:block;font-size:1.2rem}.rp table{width:100%;border-collapse:collapse;font-size:.85rem}.rp th,.rp td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;vertical-align:top}.rp th{background:var(--surface2)}
-.rp .q{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}.rp .q div{border:1px solid var(--line);border-radius:8px;padding:8px}.rp ul{margin:4px 0;padding-inline-start:1.2rem}.rp .up{color:var(--good)}.rp .down{color:var(--bad)}`;
-function reportInner(b,s,prev){
-  const A=s.analysis||{},hl=A.health||{},sw=A.swot||{};
-  const ks=['d.followers','eng','reach','visits','leads','sales','revenue','d.roas','d.cpl'].filter(k=>getM(s,k)!=null||getM(prev,k)!=null);
-  const L=a=>`<ul>${ARR(a).map(x=>`<li>${esc(itemText(x))}</li>`).join('')}</ul>`;
-  return `<div class="rp"><h1>تقرير أداء ${esc(b.name)}</h1><p class="sub">${esc(b.industry||'')} · الفترة: ${esc(s.label)} · ${esc(s.date||'')}${prev?' · مقارنة بـ '+esc(prev.label):''}</p>
-  ${A.summary?`<h2>الخلاصة</h2><p>${esc(A.summary)}</p>`:''}
-  ${hl.overall!=null?`<p class="sub">درجة الصحة العامة: <strong>${nf(hl.overall)}/10</strong>${hl.social!=null?' · السوشيال '+nf(hl.social):''}${hl.website!=null?' · الموقع '+nf(hl.website):''}${hl.ads_readiness!=null?' · جاهزية الإعلانات '+nf(hl.ads_readiness):''}</p>`:''}
-  ${ks.length?`<h2>المؤشرات الرئيسية</h2><div class="kp">${ks.map(k=>{const m=MM[k];return `<div class="k"><span class="sub">${esc(m.l)}</span><b>${fmtV(m,getM(s,k))}</b>${delta(getM(s,k),getM(prev,k),m)}</div>`}).join('')}</div>`:''}
-  ${A.swot?`<h2>تحليل SWOT</h2><div class="q"><div><h3>القوة</h3>${L(sw.strengths)}</div><div><h3>الضعف</h3>${L(sw.weaknesses)}</div><div><h3>الفرص</h3>${L(sw.opportunities)}</div><div><h3>التهديدات</h3>${L(sw.threats)}</div></div>`:''}
-  ${S.comps.length?`<h2>المنافسين</h2><table><tr><th>المنافس</th><th>النوع</th><th>قوته</th><th>فرصتنا</th></tr>${S.comps.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.type||'')}</td><td>${esc(c.edge||c.why||'')}</td><td>${esc(c.open||'')}</td></tr>`).join('')}</table>`:''}
-  ${A.buyers?`<h2>المشترين</h2>${ARR(A.buyers.segments).map(g=>`<h3>${esc(g.name)}</h3><p class="sub">${esc(STR(g.motives))}</p>`).join('')}`:''}
-  ${(A.adsPlan||A.ads)?`<h2>الإعلانات المقترحة</h2><table><tr><th>المنصة</th><th>الهدف</th><th>الفورمات</th></tr>${(ARR((A.adsPlan||{}).platforms).length?A.adsPlan.platforms:ARR(A.ads)).map(a=>`<tr><td>${esc(a.platform||a.name)}</td><td>${esc(a.objective)}</td><td>${esc(STR(a.format))}</td></tr>`).join('')}</table>`:''}
-  ${ARR(A.improvements).length?`<h2>خطة التطوير</h2><table><tr><th>الأولوية</th><th>الإجراء</th><th>مؤشر النجاح</th></tr>${A.improvements.map(i=>`<tr><td>${esc(i.priority)}</td><td>${esc(i.action)}</td><td>${esc(i.kpi)}</td></tr>`).join('')}</table>`:''}
-  <p class="sub" style="margin-top:20px">التقرير مبني على البيانات المسجلة ومعرفة عامة بالصناعة. أي حكم عام معلّم بكلمة "افتراض".</p></div>`;
-}
-function viewReport(){
-  const b=curBrand(),s=snapById(S.snapId);if(!s)return noSnap();
-  return `<div class="card"><div class="row between">${snapPicker('repSel',S.snapId)}<div class="row"><button class="btn primary" data-act="reportdl">تحميل التقرير (HTML)</button></div></div><p class="muted small">تقرير جاهز تبعته للعميل. حمّله وافتحه في أي متصفح، وتقدر تطبعه كـ PDF من هناك.</p></div><div class="card">${reportInner(b,s,prevOf(s))}</div>`;
-}
-
-/* ---------- profile ---------- */
-function viewProfile(){
-  const isNew=S.mode==='new';const b=isNew?{socials:{}}:(curBrand()||{socials:{}});const so=b.socials||{},G=b.goals||{};
-  return `<div class="card"><h2>${isNew?'براند جديد':'ملف البراند'}</h2>
-   <div class="grid">${fld('b_name','اسم البراند *',b.name)}${fld('b_industry','الصناعة / المجال *',b.industry,{list:'inds',ph:'اكتب أو اختار'})}${fld('b_country','البلد / السوق',b.country,{ph:'مصر'})}${fld('b_currency','العملة',b.currency||'جنيه')}</div>
-   <datalist id="inds">${INDUSTRIES.map(i=>`<option value="${esc(i)}">`).join('')}</datalist>
-   ${fld('b_desc','وصف البراند والمنتجات / الخدمات',b.description,{area:1,ph:'بيبيع إيه، بأي أسعار تقريبًا، ميزته إيه'})}${fld('b_aud','الجمهور المستهدف (لو معروف)',b.audience,{area:1})}
-   <h3>الصفحات والموقع <span class="muted small">(اختياري)</span></h3>${fld('b_web','الموقع الإلكتروني',b.website,{type:'url',ph:'https://',hint:'سيبه فاضي لو مفيش موقع.'})}
-   <div class="grid">${PLAT.map(([k,l])=>fld('b_s_'+k,l,so[k],{type:'url',ph:'رابط أو @اسم'})).join('')}</div>
-   ${fld('b_comp','منافسين تعرفهم (واحد في كل سطر)',b.competitors,{area:1,ph:'بيتضافوا تلقائي لتبويب المنافسين'})}
-   <h3>أهداف الفترة</h3><div class="grid kp">${[['followers','المتابعين'],['eng','التفاعل %'],['leads','الليدز'],['sales','المبيعات'],['revenue','الإيراد']].map(([k,l])=>fld('b_g_'+k,l,G[k],{type:'number'})).join('')}</div>
-   ${fld('b_notes','ملاحظات داخلية',b.notes,{area:1})}
-   <div class="row"><button class="btn primary" data-act="savebrand">${isNew?'إنشاء البراند':'حفظ التعديلات'}</button>${isNew?`<button class="btn" data-act="cancelnew">إلغاء</button>`:''}${!isNew&&b.id?`<button class="btn danger" data-act="delbrand">${S.confirm==='delbrand'?'اضغط تاني لتأكيد الحذف النهائي':'حذف البراند وكل بياناته'}</button>`:''}</div></div>`;
-}
-
-/* ---------- render ---------- */
+const viewTabs=()=>`<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${S.tab===k}" data-act="tab" data-id="${k}">${l}</button>`).join('')}</div>`;
 function render(){
   const ae=document.activeElement;
   if(ae&&app.contains(ae)&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='file'&&!S.forceRender){S.pending=true;return}
   S.pending=false;S.forceRender=false;const y=window.scrollY;
-  if(S.nodb){app.innerHTML=`<div class="top"><h1>مكتب تحليل البراند</h1></div><div class="callout err">التخزين مش متاح في العرض ده. افتح الأداة من رابطها داخل Claude وأنت مسجل دخول.</div>`;return}
-  if(!S.loaded){app.innerHTML=`<div class="card empty"><span class="spin"></span><p class="muted">بحمّل ملفات البراندات…</p>${S.slow?'<p class="callout">التحميل بياخد وقت. تأكد من الاتصال بالإنترنت.</p>':''}</div>`;return}
+  if(S.nodb){app.innerHTML='<div class="top"><h1>مكتب تحليل البراند</h1></div><div class="callout err">التخزين مش متاح في العرض ده. افتح الأداة من رابطها داخل Claude وأنت مسجل دخول.</div>';return}
+  if(!S.loaded){app.innerHTML=`<div class="card empty"><span class="spin"></span><p class="muted">بحمّل ملفات البراندات…</p>${S.slow?'<p class="callout">التحميل بياخد وقت. تأكد من الاتصال.</p>':''}</div>`;return}
   let h=viewTop()+banner();
-  if(!S.brands.length&&S.mode!=='new'&&S.tab!=='guide')h+=`<div class="card empty"><h2>ابدأ بأول براند</h2><p class="muted">كل براند بيتسجل في ملف لوحده.</p><button class="btn primary" data-act="newbrand">+ إنشاء براند</button></div>`;
-  else if(S.mode==='new')h+=viewProfile();
-  else{h+=viewTabs();const V={guide:viewGuide,dash:viewDash,analysis:viewAnalysis,comps:viewComps,snaps:viewSnaps,camps:viewCamps,plan:viewPlan,tools:viewTools,fc:viewFc,test:viewTest,strat:viewStrat,compare:viewCompare,report:viewReport,profile:viewProfile};h+=(V[S.tab]||viewDash)()}
-  h+=`<footer>الأرقام والتحليلات محفوظة في الأداة نفسها. لاستخدامها من حساب Claude تاني: "تصدير" ثم "استيراد".</footer>`;
+  if(S.mode==='new')h+=viewProfile();
+  else if(!S.brands.length&&S.tab!=='guide')h+='<div class="card empty"><h2>ابدأ بأول براند</h2><p class="muted">كل براند في ملف لوحده.</p><button class="btn primary" data-act="newbrand">+ إنشاء براند</button></div>';
+  else{h+=viewTabs();const V={dash:viewDash,forecast:viewForecast,test:viewTest,scale:viewScale,entries:viewEntries,analysis:viewAnalysis,profile:viewProfile,guide:viewGuide};h+=(V[S.tab]||viewDash)()}
+  h+='<footer>البيانات محفوظة في الأداة نفسها. لاستخدامها من حساب Claude تاني: "تصدير" ثم "استيراد".</footer>';
   app.innerHTML=h;window.scrollTo(0,y);
 }
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(S.pending){const a=document.activeElement;if(!(a&&app.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)))render()}},50)});
 
-/* ---------- local mode: storage in the browser + demo data ---------- */
-const LKEY='brand-desk-v2-local',LSEED='brand-desk-v2-seeded';
+/* ---------- local mode ---------- */
+const LKEY='brand-desk-v3-local',LSEED='brand-desk-v3-seeded';
 function makeLocalDb(){
   let store=new Map();const ls=[];
   try{const raw=localStorage.getItem(LKEY);if(raw)store=new Map(JSON.parse(raw))}catch(e){}
@@ -659,29 +482,6 @@ function makeLocalDb(){
   const col=p=>({path:p,doc:id=>doc(p+'/'+(id||Math.random().toString(36).slice(2,12))),onSnapshot:cb=>listen('c',p,cb)});
   return {db:{doc,collection:col},store,fire};
 }
-function demoData(){
-  const B='brands/demo-cafe';const d={};
-  d[B]={name:'مثال: كافيه الركن',industry:'مطاعم وكافيهات',country:'مصر',currency:'جنيه',description:'بيانات مثال للتجربة فقط. كافيه تخصصي بيقدم قهوة مختصة وحلويات. احذف البراند ده وابدأ ببراندك.',audience:'موظفين وطلبة 20-35 سنة في المدينة',website:'',socials:{instagram:'https://instagram.com/example',facebook:'https://facebook.com/example'},competitors:'',goals:{followers:6000,leads:300,sales:120},strategies:[],createdAt:1,compSearch:['كافيهات قهوة مختصة في مدينتي','best specialty coffee cafes near me']};
-  d[B+'/snapshots/s1']={label:'أكتوبر (مثال)',date:'2026-10-25',createdAt:1,followers:{facebook:1800,instagram:3100},eng:2.4,posts:18,reach:26000,impressions:48000,clicks:1100,visits:700,spend:5000,leads:160,sales:70,revenue:21000};
-  d[B+'/snapshots/s2']={label:'نوفمبر (مثال)',date:'2026-11-25',createdAt:2,followers:{facebook:2100,instagram:3900},eng:3.1,posts:24,reach:38000,impressions:69000,clicks:1700,visits:1050,spend:7000,leads:240,sales:105,revenue:34000,pageText:'مثال: منيو القهوة المختصة من 60 إلى 120 جنيه. توصيل خلال 40 دقيقة.',notes:'عرض الجمعة البيضاء',
-   analysis:{summary:'كافيه في نمو واضح: المتابعين والتفاعل والمبيعات زادوا عن الشهر اللي قبله، وتكلفة الليد في نزول. أكبر فرصة هي تحويل التفاعل العالي على إنستجرام لطلبات توصيل متكررة. (بيانات مثال)',health:{overall:7,social:7.5,website:4,content:7,ads_readiness:6,brand:7},data_gaps:['هامش الربح لكل صنف','نسبة العملاء المتكررين'],
-    social:[{platform:'Instagram',observations:'تفاعل 3.1% أعلى من المتوسط الشائع للكافيهات (افتراض:)، والريلز هي الأقوى وصولًا.',score:8,next_step:'ريل أسبوعي لتحضير مشروب مميز مع كود خصم للتوصيل.'},{platform:'Facebook',observations:'نمو بطيء والوصول عضوي ضعيف.',score:5,next_step:'استخدمه للإعلانات الموجهة بدل المحتوى العضوي.'}],
-    website:{has_site:false,assessment:'مفيش موقع. افتراض: صفحة طلب بسيطة أو منيو رقمي بكفي لحد دلوقتي بشرط تتبع الطلبات.',recommendations:['صفحة منيو وطلب واتساب مع رابط في البايو','تركيب بكسل للقياس']},
-    swot:{strengths:[{t:'تفاعل عالي على إنستجرام',basis:'data'},{t:'نمو المبيعات 50% عن الشهر السابق',basis:'data'},{t:'منتج مميز (قهوة مختصة)',basis:'assumption'}],weaknesses:[{t:'مفيش موقع أو قناة طلب مباشرة',basis:'data'},{t:'الاعتماد على قناة واحدة',basis:'assumption'}],opportunities:[{t:'طلبات توصيل المكاتب وقت الغدا',basis:'assumption'},{t:'اشتراكات قهوة شهرية',basis:'assumption'}],threats:[{t:'منافسة الكافيهات القريبة وعروضها',basis:'assumption'},{t:'ارتفاع تكلفة البن المستورد',basis:'assumption'}],
-     tows:{so:['ريلز أسبوعية بكود توصيل للمكاتب'],wo:['صفحة طلب مباشرة لتقليل الاعتماد على الوسطاء'],st:['اشتراك شهري يربط العميل'],wt:['تنويع القنوات وتقليل تكلفة الاكتساب']},key_insight:'النمو موجود، والخطوة التالية هي بناء قناة طلب مباشرة وتكرار الشراء.'},
-    buyers:{segments:[{name:'موظفين المكاتب',size_hint:'الشريحة الأكبر (افتراض:)',motives:'قهوة جيدة سريعة وقت الاستراحة',objections:'السعر ووقت التوصيل',channels:'إنستجرام وواتساب',trigger:'عرض غدا + قهوة بتوصيل سريع',hooks:['قهوتك على مكتبك في 30 دقيقة']},{name:'طلبة وشباب',size_hint:'متوسطة',motives:'مكان للمذاكرة والتصوير',objections:'الأسعار',channels:'إنستجرام وتيك توك',trigger:'خصم طلبة وجلسة مناسبة',hooks:['ركنك المفضل للمذاكرة']}],journey:[{stage:'اكتشاف',mindset:'فضول',content:'ريلز تحضير',channel:'إنستجرام',kpi:'الوصول'},{stage:'قرار',mindset:'مقارنة',content:'منيو وأسعار وتقييمات',channel:'واتساب',kpi:'الطلبات'}],behavior_notes:['الطلب بيزيد وقت الغدا وأيام الأسبوع (افتراض:)'],barriers:['وقت التوصيل','السعر']},
-    adsPlan:{platforms:[{platform:'Meta',objective:'طلبات توصيل',funnel_stage:'تحويل',format:'ريلز قصيرة وستوري',audience:'نطاق 5 كم حول الكافيه',advantage:'استهداف جغرافي دقيق',ideas:['عرض غدا المكاتب','تجربة منتج جديد'],budget_share_pct:70,kpi_target:'CPA أقل من 70 جنيه',budget_hint:'افتراض: ابدأ بميزانية اختبار صغيرة'},{platform:'TikTok',objective:'وعي',funnel_stage:'وعي',format:'فيديو عفوي',audience:'18-28 سنة',advantage:'وصول رخيص',ideas:['ASMR تحضير القهوة'],budget_share_pct:30,kpi_target:'مشاهدات كاملة'}],testing_plan:['اختبار عرضين مختلفين على نفس الجمهور'],retargeting:'استهداف من تفاعل مع الريلز بعرض أول طلب توصيل.'},
-    improvements:[{priority:'عالية',action:'إطلاق صفحة طلب واتساب مع تتبع المصدر',why:'قناة طلب مباشرة تقلل الاعتماد على الوسطاء',kpi:'عدد الطلبات المباشرة',effort:'منخفض',impact:'عالي',timeframe:'أسبوع'},{priority:'عالية',action:'ريل أسبوعي ثابت بكود توصيل',why:'الريلز أقوى قناة وصول',kpi:'الوصول والطلبات بالكود',effort:'متوسط',impact:'عالي',timeframe:'شهر'},{priority:'متوسطة',action:'برنامج اشتراك قهوة شهري',why:'يرفع تكرار الشراء',kpi:'نسبة العملاء المتكررين',effort:'متوسط',impact:'متوسط',timeframe:'ربع'}],quick_wins:['تثبيت رابط الطلب في البايو'],kpis:['CPA','نسبة العملاء المتكررين','تفاعل الريلز']}};
-  d[B+'/competitors/c1']={name:'منافس مثال (كافيه قريب)',type:'مباشر',why:'مثال: كافيه في نفس المنطقة بنفس الفئة السعرية',edge:'موقع أفضل وعروض أسبوعية',weak:'خدمة التوصيل ضعيفة',open:'تفوق في التوصيل السريع',fol:5200,eng:2.1,ppw:4,price:3,ads:6,source:'user',createdAt:1};
-  d[B+'/competitors/c2']={name:'منافس مثال (سلسلة كبيرة)',type:'غير مباشر',why:'مثال: سلسلة معروفة بتجذب نفس الجمهور',edge:'ميزانية إعلانات كبيرة وفروع كتير',weak:'تجربة أقل تخصيصًا',open:'التميز بالجودة والعلاقة الشخصية',fol:48000,eng:1.4,ppw:7,price:4,ads:25,source:'user',createdAt:2};
-  d[B+'/tasks/t1']={title:'إطلاق صفحة طلب واتساب',why:'قناة طلب مباشرة',kpi:'طلبات مباشرة',priority:'عالية',status:'doing',source:'analysis',createdAt:1};
-  d[B+'/tasks/t2']={title:'ريل أسبوعي بكود توصيل',why:'أقوى قناة وصول',kpi:'الوصول',priority:'عالية',status:'todo',source:'analysis',createdAt:2};
-  d[B+'/tasks/t3']={title:'تثبيت رابط الطلب في البايو',why:'مكسب سريع',priority:'متوسطة',status:'done',source:'manual',createdAt:3};
-  d[B+'/campaigns/k1']={name:'عرض الجمعة البيضاء (مثال)',plat:'Meta',status:'done',tag:'winner',start:'2026-11-20',end:'2026-11-28',spend:3000,impressions:34000,clicks:900,leads:120,sales:60,revenue:19500,notes:'ريلز + ستوري لنطاق 5 كم',createdAt:1};
-  d[B+'/campaigns/k2']={name:'اختبار تيك توك (مثال)',plat:'TikTok',status:'paused',tag:'test',start:'2026-11-10',spend:1500,impressions:60000,clicks:700,leads:40,sales:12,revenue:3600,notes:'وعي بدون عرض واضح',createdAt:2};
-  return d;
-}
-function seedDemo(L){for(const [k,v] of Object.entries(demoData()))L.store.set(k,v);L.fire();try{localStorage.setItem(LSEED,'1')}catch(e){}}
 function dlFallback(name,data){
   const type=/\.html$/.test(name)?'text/html':/\.csv$/.test(name)?'text/csv':'application/json';
   const url=URL.createObjectURL(new Blob([data],{type:type+';charset=utf-8'}));
@@ -689,355 +489,110 @@ function dlFallback(name,data){
   setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},800);
 }
 
-/* ---------- guide ---------- */
-const GUIDE=[
- ['dash','لوحة القيادة','ملخص الفترة في شاشة واحدة: درجة الصحة، مؤشرات الأداء مع نسبة التغيير عن الفترة اللي قبلها، قمع التحويل، التقدم نحو الأهداف، وأهم الأولويات.','اختار الفترة من القايمة. الأسهم الخضرا تحسن والحمرا تراجع (والعكس في التكاليف).'],
- ['analysis','التحليل','5 أقسام بتتولد وتتحفظ لوحدها: نظرة عامة، SWOT مع TOWS، سلوك المشترين، الإعلانات المناسبة، واقتراحات التطوير.','اضغط "ابدأ التحليل الشامل". لو قسم فشل أعد توليده لوحده. (بالذكاء الاصطناعي داخل Claude)'],
- ['comps','المنافسين','قايمة منافسين لكل براند: تضيفهم بنفسك أو تطلب اقتراحات بدرجة ثقة، وتحليل معمّق لكل واحد، وجدول مقارنة بالأرقام، وروابط للتأكد منهم.','اتأكد من أي اسم مقترح بمكتبة إعلانات ميتا وبحث جوجل قبل ما تبني عليه.'],
- ['snaps','الفترات','كل شهر (أو أسبوع) تسجله لوحده بأرقامه: متابعين، تفاعل، وصول، نقرات، زيارات، صرف، ليدز، مبيعات، إيراد.','سجّل الأرقام من Insights. الصق نصوص صفحاتك لتحليل أدق.'],
- ['camps','الحملات','متتبع بيحسب CTR وCPL وCPA وROAS لكل حملة وللإجمالي، مع الصرف حسب المنصة.','سجّل كل حملة بنتايجها وعلّم الرابحة والخاسرة.'],
- ['plan','خطة العمل','لوحة مهام (للتنفيذ، جاري، تم) تقدر تملاها من اقتراحات التحليل.','حرّك المهمة بين الأعمدة وتابع نسبة الإنجاز في لوحة القيادة.'],
- ['fc','توقع CPC/CPA','بتحسب CPC وCPA (أو CPL) المتوقع بـ3 سيناريوهات، ونقطة التعادل، وجدول حساسية للـCTR والتحويل.','القيم بتتعبّى من آخر فترات عندك أو افتراضات عامة، فاكتب أرقام حسابك.'],
- ['test','توقع التيست','هتصرف كام في مرحلة التيست، هتجيب كام نتيجة، وROAS وصافي الربح المتوقع، وهل الميزانية كفاية، وقواعد الوقف والتوسيع.','حدد الميزانية اليومية والأيام وعدد المجموعات واضغط احسب.'],
- ['tools','أدوات','نصوص إعلانات، تقويم محتوى، حاسبة ميزانية وتوقعات، مواسم قادمة، هاشتاجات وكلمات بحث.','حاسبة الميزانية والمواسم شغالة في أي وضع، والباقي بالذكاء الاصطناعي.'],
- ['strat','الاستراتيجية','خطة نمو وتقويم محتوى بتتعمل عند الطلب بس حسب الهدف والمدة والميزانية.','اعملها بعد التحليل الشامل عشان تتبني عليه.'],
- ['compare','المقارنة','رسم خطي لأي مؤشر عبر الفترات، وجدول آخر 6 فترات، وتحليل للتغيير بين فترتين.','محتاجة فترتين على الأقل.'],
- ['report','التقرير','تقرير جاهز للعميل بتحمّله ملف HTML وتطبعه PDF من المتصفح.','اختار الفترة وحمّله.']
-];
-const GLOSS=[['CTR','نسبة النقر','النقرات ÷ الظهور × 100','كل ما زادت كان الإعلان أجذب'],['CPC','تكلفة النقرة','الصرف ÷ النقرات','أقل أحسن'],['CPM','تكلفة 1000 ظهور','الصرف ÷ الظهور × 1000','مؤشر غلاء الجمهور'],['CPL','تكلفة الليد','الصرف ÷ الليدز','أقل أحسن'],['CPA','تكلفة الطلب','الصرف ÷ المبيعات','لازم تكون أقل من هامش الربح للطلب'],['ROAS','العائد على الإعلان','الإيراد ÷ الصرف','فوق 1 يعني الإيراد غطى الصرف، والحد الحقيقي حسب هامشك'],['التحويل','ليد لبيع','المبيعات ÷ الليدز × 100','بيقيس جودة المتابعة والعرض'],['AOV','متوسط قيمة الطلب','الإيراد ÷ المبيعات','رفعه بيحسن الربحية']];
-function viewGuide(){
-  const mode=S.local?`<div class="callout info"><strong>أنت في وضع التجربة المحلي.</strong> بياناتك بتتخزن في متصفحك بس (مش بتتبعت لأي حد)، وفيه براند مثال جاهز تفتحه. ميزات التحليل بالذكاء الاصطناعي بتشتغل لما تفتح الأداة داخل Claude. تقدر تنقل بياناتك بين الوضعين بـ "تصدير" و"استيراد".</div>`
-   :`<div class="callout info"><strong>أنت داخل Claude.</strong> التخزين والتحليل بالذكاء الاصطناعي شغالين، وبياناتك محفوظة في حسابك.</div>`;
-  return `<div class="card"><h2>شرح الأداة</h2><p>أداة لميديا باير بتسجّل كل براند في ملف مستقل، وتحلله، وتقارن أداءه فترة بفترة، وتطلّعلك الإعلانات والخطط المناسبة.</p>${mode}
-   <div class="row">${S.brands.length?`<button class="btn primary" data-act="tab" data-id="dash">افتح لوحة القيادة</button>`:''}<button class="btn" data-act="newbrand">+ براند جديد</button>${S.local?`<button class="btn" data-act="reseed">إعادة تحميل البراند المثال</button>`:''}</div></div>
-  <div class="card"><h2>ابدأ في 4 خطوات</h2><div class="grid kp">
-   ${[['1','اعمل ملف براند','الاسم والصناعة بس مطلوبين، والباقي اختياري (موقع، صفحات، منافسين، أهداف).'],['2','سجّل أول فترة','أرقام الشهر من Insights وصفحة الإعلانات، حتى لو ناقصة.'],['3','شغّل التحليل','SWOT والمشترين والإعلانات والتطوير، وبعدها المنافسين.'],['4','قارن كل فترة','سجّل الفترة الجديدة وتابع التغيير وحدّث خطة العمل.']].map(([n,t,x])=>`<div class="card flat"><span class="pill info" style="align-self:flex-start">${n}</span><h3>${t}</h3><p class="small">${x}</p></div>`).join('')}</div></div>
-  <div class="card"><h2>الشاشات وإزاي تستخدمها</h2><div class="grid">${GUIDE.map(([k,t,w,h])=>`<div class="card flat"><div class="row between"><h3>${t}</h3><button class="btn sm" data-act="tab" data-id="${k}">افتح</button></div><p class="small">${w}</p><p class="small muted">${h}</p></div>`).join('')}</div></div>
-  <div class="card"><h2>دليل المؤشرات</h2><div class="tablewrap"><table><tr><th>المؤشر</th><th>معناه</th><th>المعادلة</th><th>إزاي تقرأه</th></tr>${GLOSS.map(r=>`<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</table></div></div>
-  <div class="card"><h2>إزاي تقرأ SWOT و TOWS</h2><div class="grid"><div class="card flat"><h3>SWOT</h3><p class="small">قوة وضعف من جوه البراند، وفرص وتهديدات من السوق. كل نقطة معلّمة "افتراض" لو مبنية على معرفة عامة بالصناعة مش على بياناتك.</p></div><div class="card flat"><h3>TOWS</h3><p class="small">بيقاطع الخانات عشان يطلّع قرارات: نستخدم قوتنا في الفرص، نعالج الضعف قبل الفرص، نواجه التهديدات بقوتنا، ونقلل الضعف والتهديدات.</p></div></div></div>
-  <div class="card"><h2>أسئلة شائعة</h2>
-   <details><summary>فين بياناتي بتتخزن؟</summary><p class="small">داخل Claude: في حسابك. في الوضع المحلي: في متصفحك على نفس الجهاز، ولو مسحت بيانات الموقع هتتمسح. صدّر ملف البراند عشان نسخة احتياطية.</p></details>
-   <details><summary>التحليل دقيق قد إيه؟</summary><p class="small">مبني على الأرقام والنصوص اللي سجلتها ومعرفة Claude بالصناعة، ومش بيفتح صفحاتك ولا بيسحب أرقام لايف. كل ما تسجل أرقام ونصوص أكتر بيبقى أدق.</p></details>
-   <details><summary>المنافسين المقترحين مضمونين؟</summary><p class="small">لا. بيتعلّموا بدرجة ثقة، واتأكد منهم من مكتبة إعلانات ميتا وبحث جوجل قبل ما تبني عليهم.</p></details>
-   <details><summary>أنقل بياناتي لحساب تاني أو جهاز تاني إزاي؟</summary><p class="small">"تصدير الملف" من البراند، وفي المكان التاني "استيراد". بيتنقل كل شيء: الفترات والمنافسين والحملات والمهام.</p></details></div>`;
+function seedDemo(L){
+  const d=n=>{const x=new Date(Date.now()-n*864e5);return x.toISOString().slice(0,10)};
+  const B='brands/demo-fashion',S0=L.store;
+  const q=(t,w)=>({t,basis:w||'assumption'});
+  S0.set(B,{name:'مثال: متجر الأناقة',industry:'موضة وملابس',country:'مصر',currency:'جنيه',website:'',social:'',description:'متجر ملابس نسائية أونلاين، توصيل لكل المحافظات.',audience:'سيدات 22–40، بيشتروا من الموبايل.',notes:'براند مثال لتجربة الأداة.',createdAt:Date.now(),
+   plan:{ind:'موضة وملابس',plat:'meta',obj:'sales',src:'plan',fx:50,aov:1400,margin:45,cpm:180,ctr:1.5,cvr:2.2,daily:2500,days:7,sets:3,kill:2,sstart:2500,sstep:20,sint:3,sweeks:8,sdecay:8},
+   analysis:{swot:{swot:{strengths:[q('منتج مرئي يناسب الفيديو القصير'),q('توصيل لكل المحافظات','data')],weaknesses:[q('مفيش محتوى UGC كفاية'),q('اعتماد على قناة إعلانية واحدة')],opportunities:[q('مواسم الأعياد والعروض'),q('إعادة استهداف زوار الموقع')],threats:[q('منافسة عالية على CPM'),q('حساسية السعر')]},tows:{so:['اعمل فيديوهات UGC للمنتجات الأكثر مبيعًا في المواسم'],wo:['اجمع تقييمات عملاء كمحتوى'],st:['ميّز الجودة والتوصيل في الإعلان'],wt:['ابدأ بميزانية تيست صغيرة وقواعد وقف واضحة']},key_insight:'فيديو UGC هو الزاوية الأوضح للتيست الأول. (مثال)'}}});
+  const E=(n,day,name,ph,sp,im,cl,sl,rv)=>S0.set(B+'/entries/e'+n,{date:d(day),name,phase:ph,platform:'meta',spend:sp,impressions:im,clicks:cl,leads:null,sales:sl,revenue:rv,createdAt:Date.now()+n});
+  E(1,8,'تيست - فيديو UGC','test',2200,12000,190,4,5600);E(2,7,'تيست - فيديو UGC','test',2400,13000,205,5,7000);E(3,6,'تيست - فيديو UGC','test',2500,13500,215,6,8400);
+  E(4,8,'تيست - صور منتج','test',2000,11000,130,1,1400);E(5,7,'تيست - صور منتج','test',2100,11500,140,2,2800);E(6,6,'تيست - صور منتج','test',2200,12000,150,2,2800);
+  E(7,7,'تيست - عرض خصم','test',1500,8000,120,0,0);E(8,6,'تيست - عرض خصم','test',1600,8200,125,1,1300);
+  E(9,1,'سكيل - فيديو UGC','scale',3000,16000,250,7,9800);
+  S0.set(B+'/competitors/c1',{name:'منافس مثال (غير حقيقي)',type:'مباشر',why:'مثال توضيحي.',confidence:'منخفضة',source:'user',createdAt:Date.now()});
+  try{localStorage.setItem(LSEED,'1')}catch(e){}
+  L.fire();
 }
-
-/* ---------- forecasts: expected CPC / CPA + test-phase ---------- */
-const FCP_DEF=[3.5,1.2,2,10];
-/* [CPM بالدولار, CTR %, تحويل نقرة>بيع %, تحويل نقرة>ليد %] — افتراضات عامة للسوق، مش بيانات حية */
-const FCP={'مطاعم وكافيهات':[2.5,1.6,3,12],'موضة وملابس':[4,1.3,1.8,8],'تجميل وعناية':[4,1.2,1.8,9],'عقارات':[5,.9,.3,4],'تعليم وكورسات':[3.5,1.1,1,8],'صحة وعيادات':[4,1,1,10],'تجارة إلكترونية':[4,1.1,1.5,8],'خدمات B2B':[8,.6,.5,5],'سياحة وسفر':[4.5,1,.8,6],'تكنولوجيا وSaaS':[7,.7,.8,6],'سيارات':[5,.8,.2,3],'أغذية ومشروبات':[3,1.3,2.2,10],'لياقة وجيم':[3.5,1.2,1.5,9]};
-/* [مفتاح, اسم, معامل CPM, معامل CTR, معامل التحويل] */
-const FCPL=[['meta','ميتا (فيسبوك / إنستجرام)',1,1,1],['tiktok','تيك توك',.6,.8,.6],['youtube','يوتيوب',.8,.5,.7],['linkedin','لينكدإن',6,.5,.8]];
-const FCSC=[['متحفظ',1.25,.8,.8,'warn'],['أساسي',1,1,1,'info'],['متفائل',.85,1.2,1.2,'good']];
-const r2=x=>x==null||isNaN(x)?null:Math.round(x*100)/100;
-function fcModel(){
-  const b=curBrand()||{},I=S.inp;
-  const ind=I.fc_ind!==undefined?I.fc_ind:(INDUSTRIES.includes(b.industry)?b.industry:'تجارة إلكترونية');
-  const plat=I.fc_plat||'meta',obj=I.fc_obj||'sales';
-  const P=FCP[ind]||FCP_DEF,pm=FCPL.find(x=>x[0]===plat)||FCPL[0];
-  const fx=num(I.fc_fx)??(/دولار|usd/i.test(cur())?1:null);
-  const H=sortedSnaps().slice(-3);
-  const sm=k=>{const v=H.map(s=>num(s[k])).filter(x=>x!=null);return v.length?v.reduce((a,c)=>a+c,0):null};
-  const sp=sm('spend'),im=sm('impressions'),cl=sm('clicks'),ld=sm('leads'),sl=sm('sales'),rv=sm('revenue');
-  const src=I.fc_src||'auto',isNew=src==='new'||(src==='auto'&&!(sp&&im&&cl));
-  const hist0={cpm:sp&&im?sp/im*1000:null,ctr:cl&&im?cl/im*100:null,cvr:cl?((obj==='leads'?ld:sl)||0)/cl*100||null:null,aov:sl&&rv?rv/sl:null,close:ld&&sl?sl/ld*100:null};
-  const hist=isNew?{cpm:null,ctr:null,cvr:null,aov:null,close:null}:hist0;
-  const pre={cpm:fx?P[0]*pm[2]*fx:null,ctr:P[1]*pm[3],cvr:(obj==='leads'?P[3]:P[2])*pm[4],aov:null,close:20};
-  const pick=k=>{const t=num(I['fc_'+k]);if(t!=null)return [t,'أدخلته'];if(hist[k]!=null)return [r2(hist[k]),'من بيانات البراند'];if(pre[k]!=null)return [r2(pre[k]),'افتراض عام'];return [null,'']};
-  const f={};['cpm','ctr','cvr','aov','close'].forEach(k=>f[k]=pick(k));
-  const margin=num(I.fc_margin)??40;
-  const m={ind,plat,obj,fx,f,margin,hist,isNew,src,sc:[]};
-  const cpm=f.cpm[0],ctr=f.ctr[0],cvr=f.cvr[0],aov=f.aov[0],close=f.close[0];
-  if(cpm&&ctr){
-    m.sc=FCSC.map(([l,a,b2,c,cls])=>{
-      const s={l,cls,cpm:cpm*a,ctr:ctr*b2,cvr:cvr?cvr*c:null};
-      s.cpc=s.cpm/(10*s.ctr);
-      s.prim=obj!=='traffic'&&s.cvr?s.cpc/(s.cvr/100):null;
-      s.cost=obj==='sales'?s.prim:(obj==='leads'&&s.prim&&close?s.prim/(close/100):null);
-      s.roas=s.cost&&aov?aov/s.cost:null;
-      return s;
-    });
-  }
-  m.beCpa=aov?aov*margin/100:null;m.beRoas=margin?100/margin:null;
-  return m;
-}
-function fcInputs(m){
-  const F=m.f,src=k=>F[k][1]?`<span class="hint">${F[k][1]}</span>`:'';
-  const o=(k,l,h)=>fld('fc_'+k,l,F[k][0],{type:'number',hint:F[k][1]||h});
-  return `<div class="grid kp">${sel('fc_src','مرحلة البراند',[['auto','تلقائي (من بياناتي لو موجودة)'],['new','أول كامبين: توقع حسب المجال'],['hist','من بياناتي السابقة']],m.src)}${sel('fc_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('fc_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('fc_obj','الهدف',[['sales','مبيعات / طلبات'],['leads','ليدز / رسائل'],['traffic','زيارات / تفاعل']],m.obj)}${/دولار|usd/i.test(cur())?'':fld('fc_fx',`سعر الدولار (${cur()})`,m.fx,{type:'number',hint:'لتحويل الافتراضات العامة'})}</div>
-   <div class="grid kp">${o('cpm','CPM (تكلفة 1000 ظهور)')}${o('ctr','CTR %')}${m.obj==='traffic'?'':o('cvr',m.obj==='leads'?'نقرة ← ليد %':'نقرة ← طلب %')}${m.obj==='leads'?o('close','ليد ← بيع %'):''}${m.obj==='traffic'?'':o('aov','متوسط قيمة الطلب')}${fld('fc_margin','هامش الربح %',m.margin,{type:'number'})}</div>`;
-}
-function fcPill(cls,t){return `<span class="chip" style="background:var(--${cls}-soft);color:var(--${cls})">${t}</span>`}
-function viewFc(){
-  const m=fcModel(),c=cur(),obj=m.obj,lab=obj==='leads'?'CPL':'CPA';
-  const needFx=!m.sc.length&&!m.f.cpm[0];
-  let h=`<div class="card"><h2>توقع CPC و${lab} المتوقع</h2>${m.isNew?`<div class="callout info">أول كامبين: التوقع مبني على متوسطات مجال «${esc(m.ind)}» على ${esc((FCPL.find(x=>x[0]===m.plat)||FCPL[0])[1])}، مش على بيانات سابقة. اختار نوع المجال وحط سعر الدولار، وبعد أول حملة سجّل أرقامها وهيتحول التوقع لبياناتك.</div>`:''}<p class="muted small">القيم بتتعبّى أوتوماتيك من آخر 3 فترات عندك فيها بيانات، وإلا من افتراضات عامة للصناعة والمنصة (مش بيانات حية، فعدّلها بأرقام حسابك). غيّر أي رقم واضغط احسب.</p>${fcInputs(m)}
-   <div class="row"><button class="btn primary" data-act="fccalc">احسب</button><button class="btn" data-act="fcreset">رجّع القيم الافتراضية</button></div></div>`;
-  if(needFx)return h+`<div class="callout">دخّل سعر الدولار أو اكتب CPM بتاعك بالـ${esc(c)} عشان يبدأ الحساب.</div>`;
-  if(!m.sc.length)return h;
-  const th=`<tr><th>السيناريو</th><th>CPM</th><th>CTR</th><th>CPC</th>${obj==='traffic'?'':`<th>نقرة ← ${obj==='leads'?'ليد':'طلب'}</th><th>${lab}</th>`}${obj==='leads'?'<th>تكلفة البيع</th>':''}${obj!=='traffic'?'<th>ROAS</th>':''}</tr>`;
-  const row=s=>`<tr><td>${fcPill(s.cls,s.l)}</td><td class="num">${nf(r2(s.cpm))}</td><td class="num">${nf(r2(s.ctr))}%</td><td class="num"><b>${nf(r2(s.cpc))}</b></td>${obj==='traffic'?'':`<td class="num">${nf(r2(s.cvr))}%</td><td class="num"><b>${s.prim?nf(r2(s.prim)):'—'}</b></td>`}${obj==='leads'?`<td class="num">${s.cost?nf(r2(s.cost)):'—'}</td>`:''}${obj!=='traffic'?`<td class="num">${s.roas?nf(r2(s.roas))+'x':'—'}</td>`:''}</tr>`;
-  h+=`<div class="card"><h3>التوقع (${esc(c)})</h3><div class="tablewrap"><table>${th}${m.sc.map(row).join('')}</table></div>
-   <p class="muted small">متحفظ: CPM أعلى 25% وCTR والتحويل أقل 20%. متفائل: CPM أقل 15% وCTR والتحويل أعلى 20%.</p></div>`;
-  const base=m.sc[1];
-  if(obj!=='traffic'&&base.cost&&m.f.aov[0]){
-    const be=m.beCpa,ok=base.cost<=be,mid=base.cost<=be*1.25;
-    const vt=ok?fcPill('good','داخل الربحية'):mid?fcPill('warn','على الحافة'):fcPill('bad','فوق نقطة التعادل');
-    const maxCpc=be*(base.cvr/100)*(obj==='leads'&&m.f.close[0]?m.f.close[0]/100:1);
-    const needCvr=base.cpc/be*100/(obj==='leads'&&m.f.close[0]?m.f.close[0]/100:1);
-    h+=`<div class="card"><h3>نقطة التعادل ${vt}</h3><div class="grid kp">
-     <div class="kpi"><span class="muted small">أقصى تكلفة طلب تتحمّلها</span><b>${nf(Math.round(be))} ${esc(c)}</b></div>
-     <div class="kpi"><span class="muted small">ROAS التعادل</span><b>${nf(r2(m.beRoas))}x</b></div>
-     <div class="kpi"><span class="muted small">أقصى CPC مقبول</span><b>${nf(r2(maxCpc))}</b></div>
-     <div class="kpi"><span class="muted small">التحويل المطلوب عند CPC الحالي</span><b>${nf(r2(needCvr))}%</b></div></div>
-     <p class="muted small">أقصى تكلفة طلب = قيمة الطلب × الهامش. لو التوقع الأساسي فوقها، الحملة هتخسر قبل ما تحسّن التحويل أو الـCPC.</p></div>`;
-  }
-  if(obj!=='traffic'&&m.f.cvr[0]){
-    const be=m.beCpa,fs=[.6,.8,1,1.25,1.5],cb=m.sc[1],mul=obj==='leads'&&m.f.close[0]?100/m.f.close[0]:1;
-    const cell=(a,b2)=>{const cpc=cb.cpm/(10*cb.ctr*a),cost=cpc/(cb.cvr*b2/100)*mul,cl=!be?'':cost<=be?'good':cost<=be*1.25?'warn':'bad';return `<td class="num" ${cl?`style="background:var(--${cl}-soft)"`:''}>${nf(Math.round(cost))}</td>`};
-    h+=`<div class="card"><h3>حساسية ${obj==='leads'?'تكلفة البيع':'CPA'} للـCTR والتحويل</h3><div class="tablewrap"><table><tr><th>CTR ↓ / التحويل →</th>${fs.map(b2=>`<th>${nf(r2(cb.cvr*b2))}%</th>`).join('')}</tr>${fs.map(a=>`<tr><th>${nf(r2(cb.ctr*a))}%</th>${fs.map(b2=>cell(a,b2)).join('')}</tr>`).join('')}</table></div>
-     <p class="muted small">الأخضر داخل التعادل، الأصفر لحد +25%، الأحمر أعلى من كده.</p></div>`;
-  }
-  return h;
-}
-function viewTest(){
-  const m=fcModel(),c=cur(),I=S.inp,obj=m.obj;
-  const daily=num(I.t_daily),days=num(I.t_days)??7,sets=num(I.t_sets)??3,kill=num(I.t_kill)??2;
-  let h=`<div class="card"><h2>توقع مرحلة التيست</h2><p class="muted small">قبل ما تصرف: هتصرف كام، هتجيب كام نتيجة، وROAS المتوقع. الأرقام بتتاخد من تاب توقع CPC/CPA، وتقدر تعدلها هنا.</p>${fcInputs(m)}
-   <div class="grid kp">${fld('t_daily',`الميزانية اليومية (${c})`,daily,{type:'number'})}${fld('t_days','أيام التيست',days,{type:'number'})}${fld('t_sets','عدد المجموعات / الكريتيف',sets,{type:'number'})}${fld('t_kill','إيقاف بعد صرف (× التكلفة المستهدفة) من غير نتيجة',kill,{type:'number'})}</div>
-   <div class="row"><button class="btn primary" data-act="fccalc">احسب</button><button class="btn" data-act="fcreset">رجّع القيم الافتراضية</button></div></div>`;
-  if(!m.sc.length)return h+`<div class="callout">${m.f.cpm[0]?'':'دخّل سعر الدولار أو CPM بتاعك عشان يبدأ الحساب.'}</div>`;
-  if(!daily)return h+'<div class="callout info">دخّل الميزانية اليومية واضغط احسب.</div>';
-  const total=daily*days,hasConv=obj!=='traffic'&&m.f.cvr[0];
-  const R=m.sc.map(s=>{const imp=total/s.cpm*1000,clk=imp*s.ctr/100,cv=hasConv?clk*s.cvr/100:null,sales=obj==='sales'?cv:(obj==='leads'&&m.f.close[0]?cv*m.f.close[0]/100:null),rev=sales!=null&&m.f.aov[0]?sales*m.f.aov[0]:null;return {s,imp,clk,cv,sales,rev,roas:rev!=null?rev/total:null,profit:rev!=null?rev*m.margin/100-total:null}});
-  const cv=obj==='leads'?'ليدز':'طلبات',f0=x=>x==null?'—':nf(Math.round(x*10)/10);
-  h+=`<div class="card"><h3>النتيجة المتوقعة بعد ${nf(days)} يوم · صرف ${nf(Math.round(total))} ${esc(c)}</h3><div class="tablewrap"><table><tr><th>السيناريو</th><th>ظهور</th><th>نقرات</th>${hasConv?`<th>${cv}</th>`:''}${obj==='leads'&&R[0].sales!=null?'<th>مبيعات</th>':''}${R[0].rev!=null?'<th>الإيراد</th><th>ROAS</th><th>صافي الربح / الخسارة</th>':''}</tr>${R.map(r=>`<tr><td>${fcPill(r.s.cls,r.s.l)}</td><td class="num">${cmpn(Math.round(r.imp))}</td><td class="num">${cmpn(Math.round(r.clk))}</td>${hasConv?`<td class="num"><b>${f0(r.cv)}</b></td>`:''}${obj==='leads'&&r.sales!=null?`<td class="num">${f0(r.sales)}</td>`:''}${r.rev!=null?`<td class="num">${cmpn(Math.round(r.rev))}</td><td class="num"><b>${nf(r2(r.roas))}x</b></td><td class="num" style="color:var(--${r.profit>=0?'good':'bad'})">${r.profit>=0?'+':''}${cmpn(Math.round(r.profit))}</td>`:''}</tr>`).join('')}</table></div>
-   <p class="muted small">صافي الربح = الإيراد × هامش ${nf(m.margin)}% − الصرف. الرقم السالب هو تكلفة التعلم المتوقعة.</p></div>`;
-  const b=R[1];
-  if(hasConv){
-    const per=b.cv/sets,costBase=b.s.prim,need=sets*30*costBase,okc=per>=30?'good':per>=10?'warn':'bad';
-    h+=`<div class="card"><h3>هل الميزانية كفاية للحكم؟ ${fcPill(okc,per>=30?'كفاية':per>=10?'محدودة':'قليلة')}</h3>
-     <div class="grid kp"><div class="kpi"><span class="muted small">صرف كل مجموعة</span><b>${nf(Math.round(total/sets))} ${esc(c)}</b></div>
-     <div class="kpi"><span class="muted small">${cv} لكل مجموعة (أساسي)</span><b>${f0(per)}</b></div>
-     <div class="kpi"><span class="muted small">ميزانية تقريبية لـ30 نتيجة في كل مجموعة</span><b>${nf(Math.round(need))} ${esc(c)}</b></div>
-     <div class="kpi"><span class="muted small">يعني يوميًا</span><b>${nf(Math.round(need/days))} ${esc(c)}</b></div></div>
-     <p class="muted small">قاعدة عملية (افتراض): محتاج حوالي 30 نتيجة لكل مجموعة عشان القرار يبقى مبني على رقم مش صدفة. لو مش متاح، قلّل عدد المجموعات أو طوّل المدة.</p></div>`;
-  }
-  const tgt=m.beCpa&&obj==='sales'?m.beCpa:(b.s.cost||b.s.prim||null);
-  if(tgt){
-    const sp=Math.round(tgt*kill);
-    h+=`<div class="card"><h3>قواعد القرار أثناء التيست</h3><ul class="tight">
-     <li><b>وقف:</b> أي مجموعة صرفت ${nf(sp)} ${esc(c)} (${nf(kill)}× التكلفة المستهدفة ${nf(Math.round(tgt))}) من غير نتيجة.</li>
-     ${m.beRoas?`<li><b>كمّل:</b> ROAS فوق ${nf(r2(m.beRoas))}x (نقطة التعادل) بعد 10 نتايج على الأقل.</li><li><b>وسّع:</b> ROAS فوق ${nf(r2(m.beRoas*1.3))}x، زوّد الميزانية 20% كل 2–3 أيام.</li>`:'<li>دخّل متوسط قيمة الطلب عشان تظهر قواعد الـROAS.</li>'}
-     <li><b>لا تعدّل:</b> أول 48 ساعة، سيب الإعلان يخلّص مرحلة التعلم.</li></ul></div>`;
-  }
-  if(b.profit!=null){
-    let cum=0;const pts=[];for(let d=1;d<=Math.min(days,60);d++){cum=b.profit*d/days;pts.push({label:'يوم '+d,v:Math.round(cum)})}
-    h+=`<div class="card"><h3>صافي الربح التراكمي (السيناريو الأساسي)</h3>${lineChart(pts,'صافي الربح')}</div>`;
-  }
-  return h;
-}
+const errMsg=e=>{const c=e&&e.code;return (c&&ERR[c]!==undefined)?ERR[c]:'حصلت مشكلة. جرّب تاني.'};
 
 /* ---------- data ---------- */
 function selectBrand(id){
-  S.brandId=id;S.snapId=null;S.editSnap=null;S.editComp=null;S.editCamp=null;S.cmpBase=null;S.stream='';S.err='';S.notice='';
-  unsubs.forEach(u=>u());unsubs=[];S.snaps=[];S.comps=[];S.tasks=[];S.camps=[];
+  S.brandId=id;S.entries=[];S.comps=[];S.err='';S.notice='';
+  unsubs.forEach(u=>u());unsubs=[];
   if(!id||!db)return;
-  const sub=(name,key,after)=>unsubs.push(db.collection('brands/'+id+'/'+name).onSnapshot(q=>{S[key]=q.docs.map(d=>({id:d.id,...d.data()}));if(after)after();render()},()=>{}));
-  sub('snapshots','snaps',()=>{if(!S.snapId||!S.snaps.find(s=>s.id===S.snapId)){const l=sortedSnaps();S.snapId=l.length?l[l.length-1].id:null}});
-  sub('competitors','comps');sub('tasks','tasks');sub('campaigns','camps');
+  const sub=(name,key)=>unsubs.push(db.collection('brands/'+id+'/'+name).onSnapshot(q=>{S[key]=q.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{}));
+  sub('entries','entries');sub('competitors','comps');
 }
-const errMsg=e=>{const c=e&&e.code;return (c&&ERR[c]!==undefined)?ERR[c]:'حصلت مشكلة. جرّب تاني.'};
-async function job(kind,msg,fn){
-  if(S.busy||!sample)return;
-  const ctl=new AbortController();S.busy={kind,msg,ctl};S.err='';S.notice='';S.stream='';go();
-  try{await fn(ctl)}catch(e){if(e&&e.code==='cancelled')S.notice='اتوقف.';else S.err=errMsg(e)}
-  S.busy=null;S.stream='';go();
-}
-const jcall=(p,ctl,o)=>sample.json(p,{cache:false,signal:ctl.signal,...(o||{})});
-async function stream(p,ctl){return sample(p,{cache:false,signal:ctl.signal,onText:({text})=>{S.stream=text;const el=$('#stream');if(el)el.innerHTML=md(text);else go()}})}
 const bref=()=>db.doc('brands/'+S.brandId);
-const sref=id=>db.doc('brands/'+S.brandId+'/snapshots/'+id);
-
 async function saveBrand(){
   const name=g('b_name'),industry=g('b_industry');
   if(!name||!industry){S.err='اسم البراند والصناعة مطلوبين.';return go()}
-  const socials={};PLAT.forEach(([k])=>{socials[k]=g('b_s_'+k)});
-  const goals={};['followers','eng','leads','sales','revenue'].forEach(k=>{goals[k]=gn('b_g_'+k)});
-  const data={name,industry,country:g('b_country'),currency:g('b_currency'),description:g('b_desc'),audience:g('b_aud'),website:g('b_web'),socials,competitors:g('b_comp'),goals,notes:g('b_notes')};
+  const data={name,industry,country:g('b_country'),currency:g('b_currency')||'جنيه',website:g('b_web'),social:g('b_social'),description:g('b_desc'),audience:g('b_aud'),notes:g('b_notes')};
   try{
-    if(S.mode==='new'){const r=db.collection('brands').doc();await r.set({...data,strategies:[],createdAt:Date.now()});S.mode='';S.tab='snaps';selectBrand(r.id);await seedUserComps(r.id,data.competitors,[]);S.notice='اتعمل ملف البراند. ضيف أول فترة.'}
-    else{await bref().update(data);await seedUserComps(S.brandId,data.competitors,S.comps);S.notice='اتحفظ.'}
+    if(S.mode==='new'){const r=db.collection('brands').doc();await r.set({...data,plan:{},analysis:{},createdAt:Date.now()});S.mode='';S.tab='forecast';selectBrand(r.id);S.notice='اتعمل ملف البراند. ابدأ بالتوقعات.'}
+    else{await bref().update(data);S.notice='اتحفظ.'}
     clr('b_');S.err='';
   }catch(e){S.err='معرفتش أحفظ. جرّب تاني.'}
   go();
 }
-async function seedUserComps(bid,text,existing){
-  const have=new Set(existing.map(c=>(c.name||'').trim().toLowerCase()));
-  for(const n of lines(text)){if(have.has(n.toLowerCase()))continue;have.add(n.toLowerCase());await db.collection('brands/'+bid+'/competitors').doc().set({name:n,type:'مباشر',source:'user',createdAt:Date.now()})}
+async function delBrand(){
+  if(S.confirm!=='delbrand'){S.confirm='delbrand';return go()}
+  S.confirm=null;const id=S.brandId;
+  try{for(const [col,arr] of [['entries',S.entries],['competitors',S.comps]])for(const x of arr)await db.doc('brands/'+id+'/'+col+'/'+x.id).delete();await db.doc('brands/'+id).delete();S.notice='اتحذف البراند.'}catch(e){S.err='معرفتش أحذف.'}
+  go();
 }
-const SF=['eng','posts','reach','impressions','clicks','visits','spend','leads','sales','revenue'];
-async function saveSnap(){
-  const label=g('s_label');if(!label){S.err='اكتب اسم الفترة.';return go()}
-  const followers={};PLAT.slice(0,6).forEach(([k])=>{followers[k]=gn('s_f_'+k)});
-  const data={label,date:g('s_date')||today(),followers,pageText:g('s_page'),notes:g('s_notes')};SF.forEach(k=>{data[k]=gn('s_'+k)});
-  try{
-    if(S.editSnap==='new'){const r=db.collection('brands/'+S.brandId+'/snapshots').doc();await r.set({...data,createdAt:Date.now()});S.snapId=r.id}
-    else await sref(S.editSnap).update(data);
-    S.editSnap=null;clr('s_');S.err='';S.notice='اتحفظت الفترة.';
-  }catch(e){S.err='معرفتش أحفظ الفترة.'}
+async function savePlan(){
+  const upd={};
+  Object.keys(S.inp).filter(k=>k.startsWith('p_')).forEach(k=>{const key=k.slice(2),v=S.inp[k];if(v===''||v==null)return;if(['ind','plat','obj','src'].includes(key))upd[key]=v;else{const n=num(v);if(n!=null)upd[key]=n}});
+  try{if(Object.keys(upd).length)await bref().update({plan:upd});clr('p_');S.err='';S.notice='اتحسب واتحفظ.'}catch(e){S.err='معرفتش أحفظ.'}
+  go();
+}
+async function resetPlan(){
+  clr('p_');
+  try{await bref().update({plan:{cpm:null,ctr:null,cvr:null,close:null}});S.notice='رجعت الافتراضات.'}catch(e){S.err='معرفتش أرجّع.'}
+  go();
+}
+async function addEntry(){
+  const name=g('e_name'),spend=gn('e_spend');
+  if(!name||spend==null){S.err='اكتب اسم الحملة والصرف.';return go()}
+  const d={date:g('e_date')||today(),name,phase:g('e_phase')||'test',platform:g('e_plat')||'meta'};
+  ['spend','impressions','clicks','leads','sales','revenue'].forEach(k=>d[k]=gn('e_'+k));
+  try{await db.collection('brands/'+S.brandId+'/entries').doc().set({...d,createdAt:Date.now()});clr('e_');S.notice='اتسجلت النتيجة.';S.err=''}catch(e){S.err='معرفتش أسجل.'}
   go();
 }
 async function delDoc(path,key){
   if(S.confirm!==key){S.confirm=key;return go()}
   S.confirm=null;try{await db.doc(path).delete()}catch(e){S.err='معرفتش أحذف.'}go();
 }
-async function delBrand(){
-  if(S.confirm!=='delbrand'){S.confirm='delbrand';return go()}
-  S.confirm=null;const id=S.brandId;
-  try{for(const [col,arr] of [['snapshots',S.snaps],['competitors',S.comps],['tasks',S.tasks],['campaigns',S.camps]])for(const x of arr)await db.doc('brands/'+id+'/'+col+'/'+x.id).delete();await db.doc('brands/'+id).delete();S.notice='اتحذف البراند.'}catch(e){S.err='معرفتش أحذف كل البيانات.'}
-  go();
-}
-async function saveComp(){
-  const name=g('c_name');if(!name){S.err='اكتب اسم المنافس.';return go()}
-  const d={name,type:g('c_type'),url:g('c_url'),why:g('c_why'),edge:g('c_edge'),weak:g('c_weak'),open:g('c_open'),fol:gn('c_fol'),eng:gn('c_eng'),ppw:gn('c_ppw'),price:gn('c_price'),ads:gn('c_ads'),notes:g('c_notes')};
-  try{
-    if(S.editComp==='new')await db.collection('brands/'+S.brandId+'/competitors').doc().set({...d,source:'user',createdAt:Date.now()});
-    else await db.doc('brands/'+S.brandId+'/competitors/'+S.editComp).update(d);
-    S.editComp=null;clr('c_');S.err='';S.notice='اتحفظ المنافس.';
-  }catch(e){S.err='معرفتش أحفظ.'}go();
-}
-async function saveCamp(){
-  const name=g('k_name');if(!name){S.err='اكتب اسم الحملة.';return go()}
-  const d={name,plat:g('k_plat'),status:g('k_status'),tag:g('k_tag'),start:g('k_start'),end:g('k_end'),notes:g('k_notes')};['spend','impressions','clicks','leads','sales','revenue'].forEach(k=>d[k]=gn('k_'+k));
-  try{
-    if(S.editCamp==='new')await db.collection('brands/'+S.brandId+'/campaigns').doc().set({...d,createdAt:Date.now()});
-    else await db.doc('brands/'+S.brandId+'/campaigns/'+S.editCamp).update(d);
-    S.editCamp=null;clr('k_');S.err='';
-  }catch(e){S.err='معرفتش أحفظ الحملة.'}go();
-}
-async function addTasks(items,src){
-  const have=new Set(S.tasks.map(t=>t.title));let n=0;
-  for(const i of items){const title=itemText(i.action||i);if(!title||have.has(title))continue;have.add(title);n++;
-    await db.collection('brands/'+S.brandId+'/tasks').doc().set({title,why:i.why||'',kpi:i.kpi||'',priority:i.priority||'متوسطة',due:i.due||'',status:'todo',source:src||'manual',createdAt:Date.now()})}
-  S.notice=n?`اتضاف ${n} للخطة.`:'المهام دي موجودة بالفعل.';go();
-}
-async function saveTask(){
-  const title=g('t_title');if(!title){S.err='اكتب المهمة.';return go()}
-  await addTasks([{action:title,priority:g('t_pri'),due:g('t_due')}],'manual');clr('t_');
+async function addComp(){
+  const n=g('c_name');if(!n)return;
+  try{await db.collection('brands/'+S.brandId+'/competitors').doc().set({name:n,type:'مباشر',source:'user',createdAt:Date.now()});clr('c_')}catch(e){S.err='معرفتش أضيف.'}go();
 }
 
-/* ---------- Claude context ---------- */
-const RULES=`أنت استراتيجي سوشيال ميديا وميديا باير محترف بتشتغل مع براندات في مصر والوطن العربي. اكتب بعربي مهني مبسط.
-قواعد صارمة:
-- اعتمد على البيانات المرفقة ومعرفتك العامة بالصناعة. ممنوع تدّعي إنك تصفحت الإنترنت وممنوع تخترع أرقام أو معلومات عن البراند نفسه.
-- لو معلومة ناقصة اكتب "غير متوفر" واذكرها في data_gaps.
-- أي حكم مبني على معرفة عامة بالصناعة مش على بيانات البراند ابدأه بكلمة "افتراض:".
-- كن محدد وقابل للتنفيذ وتجنب الكلام العام. استخدم أسماء المنتجات والأسعار الموجودة في البيانات.`;
-function brandCtx(b){const so={};PLAT.forEach(([k])=>{if(b.socials&&b.socials[k])so[k]=b.socials[k]});
-  return {name:b.name,industry:b.industry,country:b.country||null,currency:b.currency||null,description:b.description||null,target_audience:b.audience||null,website:b.website||null,social_links:so,goals:b.goals||null,internal_notes:b.notes||null}}
-function snapCtx(s){if(!s)return null;const f={};PLAT.slice(0,6).forEach(([k])=>{if(s.followers&&s.followers[k]!=null)f[k]=s.followers[k]});
-  const o={period:s.label,date:s.date,followers:f,page_texts:(s.pageText||'').slice(0,6000)||null,notes:s.notes||null};SF.forEach(k=>{if(s[k]!=null)o[k]=s[k]});
-  const c=calc(s);Object.keys(c).forEach(k=>{if(c[k]!=null)o['calc_'+k]=Math.round(c[k]*100)/100});return o}
-function ctx(extra){const b=curBrand(),s=snapById(S.snapId);
-  return JSON.stringify({brand:brandCtx(b),current_period:snapCtx(s),previous_period:snapCtx(prevOf(s)),
-   competitors:S.comps.map(c=>({name:c.name,type:c.type,strength:c.edge||null,weakness:c.weak||null,metrics:compMetrics(c)})),
-   campaigns:S.camps.slice(0,12).map(c=>({name:c.name,platform:c.plat,spend:c.spend,leads:c.leads,sales:c.sales,revenue:c.revenue})),...(extra||{})});}
-
-/* ---------- analysis sections ---------- */
-const pick=(o,ks)=>{for(const k of ks)if(o&&o[k]!=null)return ARR(o[k]);return []};
-const bad=()=>{throw {code:'invalid_json'}};
-const SEC={
- core:{msg:'الصحة العامة والصفحات والموقع',p:c=>`${RULES}\n\nالبيانات:\n${c}\n\nالمطلوب JSON فقط بالعربي:\n{"summary":"3-4 جمل","health":{"overall":0-10,"social":0-10,"website":0-10,"content":0-10,"ads_readiness":0-10,"brand":0-10},"data_gaps":["بيانات ناقصة"],"social":[{"platform":"","observations":"","score":0-10,"next_step":""}],"website":{"has_site":true,"assessment":"","recommendations":[""]}}\n- social: عنصر لكل صفحة متسجلة، ولو مفيش اقترح أهم منصتين للصناعة بعلامة "افتراض:".\n- لو فيه فترة سابقة اربط الملاحظات بالتغيير.`,
-  save:r=>{if(!r||!r.summary)bad();return {summary:r.summary,health:r.health||{},data_gaps:ARR(r.data_gaps),social:ARR(r.social),website:r.website||{}}}},
- swot:{msg:'SWOT',p:c=>`${RULES}\n\nالبيانات:\n${c}\n\nاعمل SWOT عميق ومخصص للبراند ده تحديدًا (منتجاته وأسعاره وقنواته)، مش كلام عام. JSON فقط بالعربي:\n{"strengths":[{"t":"","basis":"data|assumption"}],"weaknesses":[...],"opportunities":[...],"threats":[...],"tows":{"so":["استراتيجية"],"wo":[],"st":[],"wt":[]},"key_insight":"أهم استنتاج في جملتين"}\n- 4 إلى 6 نقاط لكل خانة، وكل نقطة فيها دليل من البيانات أو علامة basis=assumption.\n- tows: 2 إلى 3 استراتيجيات لكل خانة، قابلة للتنفيذ.`,
-  save:r=>{const sw={strengths:pick(r,['strengths','strength','S']),weaknesses:pick(r,['weaknesses','weakness','W']),opportunities:pick(r,['opportunities','opportunity','O']),threats:pick(r,['threats','threat','T']),tows:(r&&r.tows)||{},key_insight:(r&&r.key_insight)||''};
-   if(!sw.strengths.length&&!sw.weaknesses.length&&!sw.opportunities.length&&!sw.threats.length)bad();return {swot:sw}}},
- buyers:{msg:'سلوك المشترين',p:c=>`${RULES}\n\nالبيانات:\n${c}\n\nJSON فقط بالعربي:\n{"segments":[{"name":"","size_hint":"","motives":"","objections":"","channels":"","trigger":"","hooks":["رسالة تشتغل معاهم"]}],"journey":[{"stage":"","mindset":"","content":"","channel":"","kpi":""}],"behavior_notes":[""],"barriers":[""]}\n- 2 إلى 3 شرائح، ورحلة من 4 مراحل (اكتشاف، اهتمام، قرار، ولاء).`,
-  save:r=>{if(!r||!ARR(r.segments).length)bad();return {buyers:r}}},
- ads:{msg:'الإعلانات المناسبة',p:c=>`${RULES}\n\nالبيانات:\n${c}\n\nJSON فقط بالعربي:\n{"platforms":[{"platform":"","objective":"","funnel_stage":"وعي|اهتمام|تحويل|إعادة استهداف","format":"","audience":"","advantage":"ميزتها للبراند ده","ideas":["3 أفكار إعلان محددة"],"budget_share_pct":0-100,"kpi_target":"","budget_hint":"افتراض: ..."}],"testing_plan":["اختبار A/B محدد"],"retargeting":"خطة إعادة الاستهداف"}\n- 3 إلى 4 منصات، ومجموع budget_share_pct = 100.`,
-  save:r=>{if(!r||!ARR(r.platforms).length)bad();return {adsPlan:r}}},
- plan:{msg:'اقتراحات التطوير',p:c=>`${RULES}\n\nالبيانات:\n${c}\n\nJSON فقط بالعربي:\n{"improvements":[{"priority":"عالية|متوسطة|منخفضة","action":"","why":"","kpi":"","effort":"منخفض|متوسط|عالي","impact":"منخفض|متوسط|عالي","timeframe":"أسبوع|شهر|ربع"}],"quick_wins":["مكاسب خلال 7 أيام"],"kpis":["مؤشرات تتابعها كل فترة"]}\n- 6 إلى 8 اقتراحات مرتبة بالأولوية ومبنية على الفجوات والمنافسين.`,
-  save:r=>{if(!r||!ARR(r.improvements).length)bad();return {improvements:r.improvements,quick_wins:ARR(r.quick_wins),kpis:ARR(r.kpis)}}}
+/* ---------- AI ---------- */
+async function job(kind,msg,fn){
+  if(S.busy||!sample)return;
+  const ctl=new AbortController();S.busy={kind,msg,ctl};S.err='';S.notice='';go();
+  try{await fn(ctl)}catch(e){if(e&&e.code==='cancelled')S.notice='اتوقف.';else S.err=errMsg(e)}
+  S.busy=null;go();
+}
+const jcall=(p,ctl)=>sample.json(p,{cache:false,signal:ctl.signal});
+const RULES='اكتب بالعربي المصري المبسط. رجّع JSON صالح فقط بدون أي نص برا. متخترعش أرقام أو حقائق عن البراند. أي نقطة مش مبنية على البيانات المدخلة علّمها basis:"assumption"، والمبنية على البيانات basis:"data".';
+function ctx(){
+  const b=curBrand(),m=model(),a=m.A;
+  return `البراند: ${b.name}\nالصناعة: ${b.industry}\nالسوق: ${b.country||'غير محدد'}\nالموقع: ${b.website||'مفيش'}\nالسوشيال: ${b.social||'مفيش'}\nوصف: ${b.description||'-'}\nالجمهور: ${b.audience||'-'}\nملاحظات: ${b.notes||'-'}\nالهدف: ${m.obj==='leads'?'ليدز':'مبيعات'}\n`+(m.base?`توقع ${costName(m)}: ${r2(m.base.cost)}، تعادل: ${m.beCost?r2(m.beCost):'غير محدد'}\n`:'')+(a.spend?`نتايج فعلية: صرف ${Math.round(a.spend)}، طلبات ${a.sales}، ليدز ${a.leads}\n`:'مفيش نتايج فعلية لسه (براند جديد).\n');
+}
+const PR={
+ swot:()=>`${RULES}\nاعمل SWOT وTOWS للبراند ده:\n${ctx()}\nالشكل: {"swot":{"strengths":[{"t":"","basis":""}],"weaknesses":[],"opportunities":[],"threats":[]},"tows":{"so":["قرار"],"wo":[],"st":[],"wt":[]},"key_insight":""}\nكل قسم 3 إلى 5 نقاط.`,
+ buyers:()=>`${RULES}\nحلل سلوك المشترين للبراند ده:\n${ctx()}\nالشكل: {"personas":[{"name":"","who":"","motivations":[""],"objections":[""],"triggers":[""]}],"journey":[{"stage":"","behavior":"","content":""}]}\n3 شخصيات و4 مراحل.`,
+ ads:()=>`${RULES}\nاقترح أفكار إعلانات للتيست الأول للبراند ده مع مميزات كل فكرة:\n${ctx()}\nالشكل: {"angles":[{"name":"","hook":"","format":"","platform":"","why":"","priority":"عالية|متوسطة|منخفضة"}],"offers":[""]}\n6 إلى 8 زوايا.`
 };
-async function genSection(key,ctl,acc){
-  const sid=S.snapId,def=SEC[key];
-  if(S.busy)S.busy.msg='بولّد: '+def.msg+'…';go();
-  const extra=acc&&Object.keys(acc).length?{previous_sections:JSON.stringify(acc).slice(0,9000)}:{};
-  const r=await jcall(def.p(ctx(extra)),ctl);const out=def.save(r);
-  await sref(sid).update({analysis:{...out,[key+'At']:Date.now()}});
-  Object.assign(acc||{},out);return out;
-}
-async function genCompetitors(ctl,hint){
-  const b=curBrand();if(S.busy)S.busy.msg='بدوّر على المنافسين…';go();
-  const names=S.comps.map(c=>c.name);
-  const P=`${RULES}\n\nالبراند:\n${JSON.stringify(brandCtx(b))}\nمنافسين متسجلين بالفعل (لا تكررهم): ${JSON.stringify(names)}\nتلميح من المستخدم: ${hint||'لا يوجد'}\n\nرشّح منافسين حقيقيين للبراند ده في سوقه (${b.country||'مصر'}). قواعد المنافسين:\n- اكتب أسماء براندات أو متاجر حقيقية بس لو عارفها فعلًا من معرفتك. ممنوع تخترع اسم. لو مش متأكد من وجود الاسم ما تكتبوش.\n- ممنوع أوصاف عامة زي "متاجر ملابس أطفال". لازم اسم محدد.\n- confidence: high لو متأكد إنه شغال ومنافس، medium لو معروف بس مش متأكد من نشاطه الحالي، low لو مش متأكد.\n- لو معرفتش 3 أسماء حقيقية على الأقل رجّع اللي تعرفه بس وسيب الباقي.\n- search_queries: 5 عبارات بحث بالعربي يستخدمها المستخدم على جوجل/إنستجرام/فيسبوك عشان يلاقي منافسين تانيين.\nJSON فقط:\n{"items":[{"name":"","type":"مباشر|غير مباشر","confidence":"high|medium|low","url":"","why":"","edge":"","weak":"","open":""}],"search_queries":[""]}`;
-  const r=await jcall(P,ctl);const items=ARR(r&&r.items).filter(i=>i&&i.name&&!/^(غير متوفر|\[)/.test(String(i.name)));
-  const have=new Set(S.comps.map(c=>(c.name||'').trim().toLowerCase()));let n=0;
-  for(const i of items){const k=String(i.name).trim().toLowerCase();if(have.has(k))continue;have.add(k);n++;
-    await db.collection('brands/'+S.brandId+'/competitors').doc().set({name:String(i.name).trim(),type:i.type||'مباشر',url:/^https?:/.test(i.url||'')?i.url:'',why:i.why||'',edge:i.edge||'',weak:i.weak||'',open:i.open||'',confidence:i.confidence||'low',source:'ai',createdAt:Date.now()})}
-  await bref().update({compSearch:ARR(r&&r.search_queries).map(String).slice(0,6)});
-  S.notice=n?`اتضاف ${n} منافس مقترح. اتأكد منهم بروابط الإعلانات والبحث قبل ما تبني عليهم.`:'Claude معرفش منافسين جدد بأسماء مؤكدة. جرّب عبارات البحث المقترحة أو ضيفهم يدوي.';
-}
-async function analyze(){
-  const b=curBrand(),s=snapById(S.snapId);if(!b||!s)return;
-  await job('analysis','بدأ التحليل الشامل…',async ctl=>{
-    await seedUserComps(S.brandId,b.competitors,S.comps);
-    const acc={},fails=[];
-    for(const k of ['core','swot','buyers','competitors','ads','plan']){
-      if(ctl.signal.aborted)break;
-      try{if(k==='competitors'){if(S.comps.length<3)await genCompetitors(ctl,'')}else await genSection(k,ctl,acc)}
-      catch(e){if(e&&e.code==='cancelled')throw e;fails.push((SEC[k]||{msg:'المنافسين'}).msg)}
-    }
-    S.notice=fails.length?'التحليل خلص ما عدا: '+fails.join('، ')+'. افتح القسم واضغط "إعادة توليد".':'التحليل الشامل جاهز ومتسجل.';
+const OK={swot:o=>o&&o.swot&&o.tows,buyers:o=>o&&Array.isArray(o.personas)&&o.personas.length,ads:o=>o&&Array.isArray(o.angles)&&o.angles.length};
+async function gen(k){
+  await job('gen','بولّد القسم…',async ctl=>{
+    const o=await jcall(PR[k](),ctl);if(!OK[k](o))throw {code:'invalid_json'};
+    await bref().update({analysis:{...((curBrand()||{}).analysis||{}),[k]:o}});S.notice='اتولّد واتحفظ.';
   });
 }
-
-/* ---------- more Claude jobs ---------- */
-async function compDeep(id){
-  const c=S.comps.find(x=>x.id===id),b=curBrand();if(!c)return;
-  await job('compdeep','بحلل '+c.name+'…',async ctl=>{
-    const P=`${RULES}\n\nالبراند بتاعنا: ${JSON.stringify(brandCtx(b))}\nالمنافس: ${JSON.stringify({name:c.name,type:c.type,url:c.url,why:c.why,strength:c.edge,weakness:c.weak,notes:c.notes,metrics:compMetrics(c)})}\n\nحلل المنافس ده من معرفتك العامة وبيانات المنافس اللي فوق بس. لو مش عارف حاجة عنه قول "غير متوفر" وماتخترعش. JSON فقط بالعربي:\n{"positioning":"","content_approach":"","ads_approach":"","pricing_view":"","how_to_win":["3-5 خطوات"],"watch":["حاجات تراقبها"]}`;
-    const r=await jcall(P,ctl);if(!r||!r.positioning)bad();
-    await db.doc('brands/'+S.brandId+'/competitors/'+id).update({deep:{positioning:r.positioning,content_approach:r.content_approach,ads_approach:r.ads_approach,pricing_view:r.pricing_view,how_to_win:ARR(r.how_to_win),watch:ARR(r.watch)}});
-  });
-}
-async function streamSave(kind,msg,prompt,save){
-  await job(kind,msg,async ctl=>{const r=await stream(prompt,ctl);await save(r.text);S.notice=r.truncated?'اتحفظ، لكن الرد اتقطع. قلّل المدخلات وجرّب تاني.':'اتحفظ.'});
-}
-const compGap=()=>{const b=curBrand(),s=snapById(S.snapId);return streamSave('compgap','بحلل موقفك قصاد المنافسين…',`${RULES}\n\nالبيانات:\n${ctx()}\n\nاكتب تحليل Markdown بالعربي بالأقسام:\n## وين إحنا قصاد المنافسين (بالأرقام المتاحة بس)\n## فجوات في المحتوى والعروض عندهم نقدر نستغلها\n## زاوية تميز مقترحة للبراند (positioning)\n## 5 خطوات هجوم/دفاع للفترة الجاية\nلا تخترع أرقام. اللي مش متاح اكتب "غير متوفر".`,t=>bref().update({compGap:{text:t,date:today()}}))};
-const campAI=()=>streamSave('campai','بقرا الحملات…',`${RULES}\n\nالبيانات:\n${ctx({all_campaigns:S.camps.map(c=>({name:c.name,platform:c.plat,status:c.status,spend:c.spend,impressions:c.impressions,clicks:c.clicks,leads:c.leads,sales:c.sales,revenue:c.revenue,notes:c.notes,calc:calc(c)}))})}\n\nاكتب Markdown بالعربي:\n## إيه اللي شغال وإيه اللي لأ (بالأرقام)\n## نوقف إيه ونكبّر إيه\n## 3 اختبارات للفترة الجاية\nمتستنتجش أسباب كأنها حقيقة، اكتبها فرضيات.`,t=>bref().update({campInsight:{text:t,date:today()}}));
-function strategy(){
-  const b=curBrand(),s=snapById(S.snapId);if(!s)return;
-  const goal=g('st_goal'),hz=g('st_h')||'90',bud=g('st_budget'),focus=g('st_focus');
-  const ana=s.analysis?JSON.stringify(s.analysis).slice(0,12000):'لا يوجد تحليل شامل.';
-  return streamSave('strategy','بكتب الاستراتيجية وخطة المحتوى…',`${RULES}\n\nالبيانات:\n${ctx()}\nالتحليل الشامل: ${ana}\nالهدف: ${goal} | المدة: ${hz} يوم | الميزانية الشهرية: ${bud||'غير محددة'} | قيود: ${focus||'لا يوجد'}\n\nاكتب خطة نمو Markdown بالعربي بالأقسام:\n## 1. الهدف والمؤشرات (تقديرات معقولة بالنسبة لأرقام الفترة، وحدد إنها تقديرات)\n## 2. الجمهور والرسائل الأساسية\n## 3. أعمدة المحتوى (4-5 مع نسبة كل عمود)\n## 4. توزيع المنصات وعدد المنشورات أسبوعيًا\n## 5. تقويم محتوى أول 4 أسابيع (جدول: الأسبوع | اليوم | المنصة | الفورمات | الفكرة | CTA)\n## 6. خطة الإعلانات (مراحل، جمهور، ميزانية بنسب، اختبارات)\n## 7. القياس والمراجعة\nابدأ مباشرة من القسم الأول.`,
-   t=>bref().update({strategies:[{date:today(),goal,horizon:hz,period:s.label,text:t},...ARR(b.strategies)].slice(0,6)}));
-}
-function compare(){
-  const all=sortedSnaps(),t=snapById(S.snapId)||all[all.length-1];
-  const base=snapById(S.cmpBase)&&S.cmpBase!==t.id?snapById(S.cmpBase):prevOf(t);if(!t||!base)return;
-  const rows=METRICS.map(m=>{const c=getM(t,m.k),p=getM(base,m.k);return c==null&&p==null?null:{metric:m.l,previous:p,current:c,change_pct:pct(c,p)==null?null:Math.round(pct(c,p)*10)/10}}).filter(Boolean);
-  return streamSave('compare','بقارن بين الفترتين…',`${RULES}\n\nالبراند: ${JSON.stringify(brandCtx(curBrand()))}\nالفترة السابقة: ${base.label} ${base.notes||''}\nالفترة الحالية: ${t.label} ${t.notes||''}\nالأرقام: ${JSON.stringify(rows)}\n\nاكتب مقارنة Markdown بالعربي:\n## الخلاصة (3 جمل)\n## اللي اتحسن واللي ساء (بالأرقام الفعلية)\n## أسباب محتملة (فرضيات بس)\n## نكرر إيه ونوقف إيه\n## أولويات الفترة الجاية (3 إلى 5)`,
-   x=>sref(t.id).update({comparison:{text:x,against:base.label,date:today()}}));
-}
-function genTool(key,msg,prompt,ok,extra){
-  return job('tool',msg,async ctl=>{const r=await jcall(prompt,ctl);if(!ok(r))bad();await bref().update({tools:{[key]:{...r,date:today(),...(extra||{})}}});S.notice='اتولّد واتحفظ.'});
-}
-const toolBase=()=>`${RULES}\n\nالبيانات:\n${ctx()}\n`;
-const genAdcopy=()=>genTool('adcopy','بكتب الإعلانات…',`${toolBase()}\nاكتب ${g('ac_n')||5} نسخ إعلان لمنصة ${g('ac_plat')}، الهدف: ${g('ac_goal')}، النبرة: ${g('ac_tone')}. المنتج/العرض: ${g('ac_offer')||'من بيانات البراند'}.\nكل نسخة بزاوية (angle) مختلفة. استخدم أسماء المنتجات والأسعار الحقيقية من البيانات. لا تعد بنتائج مضمونة.\nJSON فقط:\n{"items":[{"angle":"","headline":"","primary_text":"","description":"","cta":"","creative_idea":"","why":""}],"test_plan":"كيف تختبر النسخ دي"}`,r=>r&&ARR(r.items).length);
-const genCalendar=()=>genTool('calendar','بعمل التقويم…',`${toolBase()}\nاعمل تقويم محتوى لمدة ${g('cal_days')||14} يوم على المنصات: ${g('cal_plats')}. تركيز: ${g('cal_focus')||'لا يوجد'}. تاريخ اليوم الأول: ${today()}.\nوزّع أعمدة المحتوى، ونوّع الفورمات، وكل منشور له hook (أول جملة) وCTA.\nJSON فقط:\n{"items":[{"day":1,"platform":"","format":"","pillar":"","idea":"","hook":"","cta":""}]}`,r=>r&&ARR(r.items).length);
-const genSeasons=()=>genTool('seasons','بدوّر على أفكار المواسم…',`${toolBase()}\nالمواسم القادمة (تقريبية): ${JSON.stringify(SEASONS)}\nاقترح عروض وأفكار حملات لـ 5 مواسم مناسبة لصناعة البراند ده تحديدًا. تاريخ اليوم ${today()}.\nJSON فقط:\n{"items":[{"occasion":"","date":"","offer":"","idea":"","channel":"","lead_time_days":14}]}`,r=>r&&ARR(r.items).length);
-const genKeywords=()=>genTool('keywords','بجهز الهاشتاجات…',`${toolBase()}\nولّد هاشتاجات وكلمات بحث للبراند ده في سوقه، عربي وإنجليزي حسب اللي بيستخدمه الجمهور.\nJSON فقط:\n{"hashtags":{"branded":[""],"niche":[""],"broad":[""],"local":[""]},"keywords":[{"term":"","intent":"شراء|مقارنة|معلومة","use":"بايو|كابشن|إعلان|موقع"}],"bio_suggestions":[""]}`,r=>r&&r.hashtags);
-async function readShots(files){
-  if(!sample||!files||!files.length)return;
-  await job('shot','بقرا لقطة الشاشة…',async ctl=>{
-    const lim=await sample.limits().catch(()=>({}));const mx=(lim.images&&lim.images.maxCount)||4;
-    const r=await jcall(`الصور دي لقطات شاشة من لوحة إحصائيات أو إعلانات لبراند. استخرج الأرقام الظاهرة فعلًا في الصور فقط. أي رقم مش ظاهر بوضوح اكتبه null. ممنوع التخمين. الأعداد بالأرقام الإنجليزية من غير فواصل (مثلًا 12.5K = 12500).\nJSON فقط:\n{"followers":{"facebook":null,"instagram":null,"tiktok":null,"youtube":null,"linkedin":null,"x":null},"eng":null,"posts":null,"reach":null,"impressions":null,"clicks":null,"visits":null,"spend":null,"leads":null,"sales":null,"revenue":null,"notes":"ملاحظة قصيرة عن اللي ظهر"}`,ctl,{images:Array.from(files).slice(0,mx)});
-    let n=0;const set=(id,v)=>{if(v!=null&&!isNaN(+v)){S.inp[id]=String(v);n++}};
-    PLAT.slice(0,6).forEach(([k])=>set('s_f_'+k,(r.followers||{})[k]));SF.forEach(k=>set('s_'+k,r[k]));
-    if(r.notes)S.inp.s_notes=((S.inp.s_notes||g('s_notes')||'')+' '+r.notes).trim();
-    S.notice=n?`اتقرا ${n} رقم من الصور. راجعهم قبل الحفظ.`:'معرفتش ألاقي أرقام واضحة في الصور.';
+async function findComps(){
+  await job('comps','بدوّر على منافسين…',async ctl=>{
+    const have=S.comps.map(c=>c.name).join('، ')||'مفيش';
+    const o=await jcall(`${RULES}\nاقترح منافسين حقيقيين معروفين للبراند ده. اذكر أسماء حقيقية بس، ولو مش متأكد رجّع أقل. متخترعش براندات.\n${ctx()}\nمنافسين موجودين: ${have}\nالشكل: {"competitors":[{"name":"","type":"مباشر|غير مباشر","why":"","confidence":"عالية|متوسطة|منخفضة"}]}`,ctl);
+    const names=new Set(S.comps.map(c=>(c.name||'').toLowerCase()));let n=0;
+    for(const c of ARR(o&&o.competitors)){const nm=String(c.name||'').trim();if(!nm||/^(غير|\[)/.test(nm)||names.has(nm.toLowerCase()))continue;names.add(nm.toLowerCase());await db.collection('brands/'+S.brandId+'/competitors').doc().set({name:nm,type:c.type||'',why:c.why||'',confidence:c.confidence||'',source:'ai',createdAt:Date.now()});n++}
+    S.notice=n?`اتضاف ${n} منافس. راجعهم بنفسك.`:'معرفتش أقترح منافسين مؤكدين. ضيفهم بنفسك.';
   });
 }
 
@@ -1050,75 +605,43 @@ const cleanName=n=>(n||'brand').replace(/[^\w؀-ۿ -]/g,'').trim()||'brand';
 const strip=a=>a.map(x=>{const {id,...r}=x;return r});
 function exportJson(){
   const b=curBrand();if(!b)return;const {id,...bd}=b;
-  saveFile(cleanName(b.name)+'-file.json',JSON.stringify({format:'brand-desk-v2',exportedAt:today(),brand:bd,snapshots:strip(sortedSnaps()),competitors:strip(S.comps),tasks:strip(S.tasks),campaigns:strip(S.camps)},null,1));
+  saveFile(cleanName(b.name)+'-file.json',JSON.stringify({format:'brand-desk-v3',exportedAt:today(),brand:bd,entries:strip(S.entries),competitors:strip(S.comps)},null,1));
 }
 async function importFile(file){
   try{
-    const j=JSON.parse(await file.text());if(!/^brand-desk-v[12]$/.test(j.format)||!j.brand)throw 0;
+    const j=JSON.parse(await file.text());if(j.format!=='brand-desk-v3'||!j.brand)throw 0;
     const r=db.collection('brands').doc();await r.set({...j.brand,createdAt:Date.now()});
-    for(const [col,arr] of [['snapshots',j.snapshots],['competitors',j.competitors],['tasks',j.tasks],['campaigns',j.campaigns]])for(const x of ARR(arr))await r.collection(col).doc().set(x);
+    for(const [col,arr] of [['entries',j.entries],['competitors',j.competitors]])for(const x of ARR(arr))await r.collection(col).doc().set(x);
     S.mode='';S.tab='dash';selectBrand(r.id);S.notice='اتستورد الملف بنجاح.';
-  }catch(e){S.err='الملف ده مش ملف براند صالح من الأداة.'}go();
+  }catch(e){S.err='الملف ده مش ملف براند من النسخة الجديدة.'}go();
 }
-function reportDownload(){
-  const b=curBrand(),s=snapById(S.snapId);if(!b||!s)return;
-  const L=':root{--bg:#fff;--fg:#13222c;--muted:#566873;--line:#d3dde3;--surface2:#eef3f6;--accent:#0f766e;--good:#15803d;--bad:#b91c1c;--f-body:system-ui,"Segoe UI",Tahoma,sans-serif}body{margin:0;padding:24px;background:#fff;color:#13222c;font-family:var(--f-body);max-width:900px;margin-inline:auto}';
-  saveFile(cleanName(b.name)+'-'+cleanName(s.label)+'-report.html',`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير ${esc(b.name)}</title><style>${L}${RCSS}</style></head><body>${reportInner(b,s,prevOf(s))}</body></html>`);
-}
-function calRows(){const o=toolOut('calendar');return o?ARR(o.items).map(i=>[i.day,i.platform,i.format,i.pillar,i.idea,i.hook,i.cta]):[]}
 
 /* ---------- events ---------- */
 document.addEventListener('input',e=>{const t=e.target;if(t.id&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t.type!=='file')S.inp[t.id]=t.value});
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id,k=el.dataset.k;
-  if(!/^(delbrand|snapdel|compdel|campdel|taskdel)$/.test(a))S.confirm=null;
-  const A=(S.snaps.find(x=>x.id===S.snapId)||{}).analysis||{};
+  const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(!/^(delbrand|delentry|compdel)$/.test(a))S.confirm=null;
   switch(a){
-   case'tab':S.tab=id;S.mode='';S.err='';S.notice='';S.editSnap=S.editComp=S.editCamp=null;go();break;
-   case'sub':S.sub=id;go();break;case'tsub':S.tsub=id;S.err='';S.notice='';go();break;
+   case'tab':S.tab=id;S.err='';S.notice='';go();window.scrollTo(0,0);break;
    case'newbrand':S.mode='new';S.err='';S.notice='';go();break;case'cancelnew':S.mode='';clr('b_');go();break;
    case'savebrand':saveBrand();break;case'delbrand':delBrand();break;
-   case'snapnew':S.editSnap='new';clr('s_');go();break;case'snapedit':S.editSnap=id;clr('s_');go();break;case'snapcancel':S.editSnap=null;clr('s_');go();break;
-   case'snapsave':saveSnap();break;case'snapdel':delDoc('brands/'+S.brandId+'/snapshots/'+id,'del'+id);break;
-   case'goanalyze':S.snapId=id;S.tab='analysis';S.err='';S.notice='';go();break;
-   case'analyze':analyze();break;
-   case'gensec':job('sec','بولّد القسم…',ctl=>genSection(id,ctl,{})).then(()=>{if(!S.err)S.notice='اتولّد واتحفظ.';go()});break;
-   case'compnew':S.editComp='new';clr('c_');go();break;case'compedit':S.editComp=id;clr('c_');go();break;case'compcancel':S.editComp=null;clr('c_');go();break;
-   case'compsave':saveComp();break;case'compdel':delDoc('brands/'+S.brandId+'/competitors/'+id,'c'+id);break;
-   case'compfind':job('compfind','بدوّر على منافسين…',ctl=>genCompetitors(ctl,g('cs_hint')));break;
-   case'compdeep':compDeep(id);break;case'compgap':compGap();break;
-   case'campnew':S.editCamp='new';clr('k_');go();break;case'campedit':S.editCamp=id;clr('k_');go();break;case'campcancel':S.editCamp=null;clr('k_');go();break;
-   case'campsave':saveCamp();break;case'campdel':delDoc('brands/'+S.brandId+'/campaigns/'+id,'k'+id);break;case'campai':campAI();break;
-   case'tasksave':saveTask();break;case'taskdel':delDoc('brands/'+S.brandId+'/tasks/'+id,'t'+id);break;
-   case'taskmove':db.doc('brands/'+S.brandId+'/tasks/'+id).update({status:k});break;
-   case'addtask':{const im=ARR(A.improvements);addTasks(k==='all'?im:k==='high'?im.filter(i=>i.priority==='عالية').slice(0,3).filter((x,i)=>id==null||String(i)===id):[im[+id]].filter(Boolean),'analysis');break}
-   case'gen_adcopy':genAdcopy();break;case'gen_calendar':genCalendar();break;case'gen_seasons':genSeasons();break;case'gen_keywords':genKeywords();break;
-   case'bpcalc':case'fccalc':go();break;case'fcreset':clr('fc_');go();break;case'strategy':strategy();break;case'compare':compare();break;
-   case'copyad':{const i=ARR((toolOut('adcopy')||{}).items)[+id];if(i)copyText([i.headline,i.primary_text,i.description,'CTA: '+i.cta].filter(Boolean).join('\n'));break}
-   case'copyht':{const o=toolOut('keywords');if(o&&o.hashtags)copyText(ARR(o.hashtags[id]).join(' '));break}
-   case'calcopy':copyText(calRows().map(r=>r.join('\t')).join('\n'));break;
-   case'calcsv':saveFile(cleanName((curBrand()||{}).name)+'-calendar.csv','﻿اليوم,المنصة,الفورمات,العمود,الفكرة,الهوك,CTA\n'+calRows().map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\n'));break;
-   case'shotpick':{const f=$('#shotFile');if(f)f.click();break}
+   case'saveplan':savePlan();break;case'resetplan':resetPlan();break;
+   case'addentry':addEntry();break;case'delentry':delDoc('brands/'+S.brandId+'/entries/'+id,'ent:'+id);break;
+   case'compadd':addComp();break;case'compdel':delDoc('brands/'+S.brandId+'/competitors/'+id,'cmp:'+id);break;
+   case'gen':gen(id);break;case'compfind':findComps();break;
    case'stop':if(S.busy&&S.busy.ctl)S.busy.ctl.abort();break;
-   case'exportjson':exportJson();break;case'reportdl':reportDownload();break;
-   case'import':{const f=$('#impFile');if(f)f.click();break}
-   case'reseed':if(LOCAL){for(const k of [...LOCAL.store.keys()])if(k.startsWith('brands/demo-cafe'))LOCAL.store.delete(k);seedDemo(LOCAL);S.notice='اتحمّل البراند المثال.';S.tab='dash';selectBrand('demo-cafe');go()}break;
+   case'exportjson':exportJson();break;case'import':{const f=$('#impFile');if(f)f.click();break}
+   case'reseed':if(LOCAL){[...LOCAL.store.keys()].filter(k=>k.startsWith('brands/demo-fashion')).forEach(k=>LOCAL.store.delete(k));seedDemo(LOCAL);selectBrand('demo-fashion');S.notice='اتحمّل البراند المثال.';go()}break;
   }
 });
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='impFile'&&t.files&&t.files[0]){importFile(t.files[0]);return}
-  if(t.id==='shotFile'&&t.files&&t.files.length){readShots(t.files);return}
-  const k=t.dataset&&t.dataset.sel;if(!k)return;
-  if(k==='brand'){S.mode='';selectBrand(t.value);S.tab='dash'}
-  else if(['dashSel','anaSel','strSel','cmpTarget','repSel'].includes(k)){S.snapId=t.value;S.cmpBase=null}
-  else if(k==='cmpBase')S.cmpBase=t.value;else if(k==='metric')S.metric=t.value;
-  go();
+  if(t.dataset&&t.dataset.sel==='brand'){S.mode='';selectBrand(t.value);S.tab='dash';go()}
 });
 
 /* ---------- init ---------- */
 async function init(){
-  const st=document.createElement('style');st.textContent=RCSS;document.head.appendChild(st);
   render();const c=window.claude;
   const timer=setTimeout(()=>{if(!S.loaded){S.slow=true;render()}},10000);
   try{if(c&&c.use){db=await c.use('db');sample=await c.use('sample');downloads=await c.use('downloads')}}catch(e){}
@@ -1130,7 +653,6 @@ async function init(){
     S.tab='guide';
   }
   S.hasSample=!!sample;
-  if(sample){try{const l=await sample.limits();S.canImg=!!(l&&l.images)}catch(e){}}
   db.collection('brands').onSnapshot(q=>{
     if(q.metadata.fromCache&&q.empty&&!S.loaded)return;
     S.loaded=true;S.slow=false;
