@@ -16,12 +16,14 @@ function fcModel(){
   const H=sortedSnaps().slice(-3);
   const sm=k=>{const v=H.map(s=>num(s[k])).filter(x=>x!=null);return v.length?v.reduce((a,c)=>a+c,0):null};
   const sp=sm('spend'),im=sm('impressions'),cl=sm('clicks'),ld=sm('leads'),sl=sm('sales'),rv=sm('revenue');
-  const hist={cpm:sp&&im?sp/im*1000:null,ctr:cl&&im?cl/im*100:null,cvr:cl?((obj==='leads'?ld:sl)||0)/cl*100||null:null,aov:sl&&rv?rv/sl:null,close:ld&&sl?sl/ld*100:null};
+  const src=I.fc_src||'auto',isNew=src==='new'||(src==='auto'&&!(sp&&im&&cl));
+  const hist0={cpm:sp&&im?sp/im*1000:null,ctr:cl&&im?cl/im*100:null,cvr:cl?((obj==='leads'?ld:sl)||0)/cl*100||null:null,aov:sl&&rv?rv/sl:null,close:ld&&sl?sl/ld*100:null};
+  const hist=isNew?{cpm:null,ctr:null,cvr:null,aov:null,close:null}:hist0;
   const pre={cpm:fx?P[0]*pm[2]*fx:null,ctr:P[1]*pm[3],cvr:(obj==='leads'?P[3]:P[2])*pm[4],aov:null,close:20};
   const pick=k=>{const t=num(I['fc_'+k]);if(t!=null)return [t,'أدخلته'];if(hist[k]!=null)return [r2(hist[k]),'من بيانات البراند'];if(pre[k]!=null)return [r2(pre[k]),'افتراض عام'];return [null,'']};
   const f={};['cpm','ctr','cvr','aov','close'].forEach(k=>f[k]=pick(k));
   const margin=num(I.fc_margin)??40;
-  const m={ind,plat,obj,fx,f,margin,hist,sc:[]};
+  const m={ind,plat,obj,fx,f,margin,hist,isNew,src,sc:[]};
   const cpm=f.cpm[0],ctr=f.ctr[0],cvr=f.cvr[0],aov=f.aov[0],close=f.close[0];
   if(cpm&&ctr){
     m.sc=FCSC.map(([l,a,b2,c,cls])=>{
@@ -39,14 +41,14 @@ function fcModel(){
 function fcInputs(m){
   const F=m.f,src=k=>F[k][1]?`<span class="hint">${F[k][1]}</span>`:'';
   const o=(k,l,h)=>fld('fc_'+k,l,F[k][0],{type:'number',hint:F[k][1]||h});
-  return `<div class="grid kp">${sel('fc_ind','الصناعة',INDUSTRIES,m.ind)}${sel('fc_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('fc_obj','الهدف',[['sales','مبيعات / طلبات'],['leads','ليدز / رسائل'],['traffic','زيارات / تفاعل']],m.obj)}${/دولار|usd/i.test(cur())?'':fld('fc_fx',`سعر الدولار (${cur()})`,m.fx,{type:'number',hint:'لتحويل الافتراضات العامة'})}</div>
+  return `<div class="grid kp">${sel('fc_src','مرحلة البراند',[['auto','تلقائي (من بياناتي لو موجودة)'],['new','أول كامبين: توقع حسب المجال'],['hist','من بياناتي السابقة']],m.src)}${sel('fc_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('fc_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('fc_obj','الهدف',[['sales','مبيعات / طلبات'],['leads','ليدز / رسائل'],['traffic','زيارات / تفاعل']],m.obj)}${/دولار|usd/i.test(cur())?'':fld('fc_fx',`سعر الدولار (${cur()})`,m.fx,{type:'number',hint:'لتحويل الافتراضات العامة'})}</div>
    <div class="grid kp">${o('cpm','CPM (تكلفة 1000 ظهور)')}${o('ctr','CTR %')}${m.obj==='traffic'?'':o('cvr',m.obj==='leads'?'نقرة ← ليد %':'نقرة ← طلب %')}${m.obj==='leads'?o('close','ليد ← بيع %'):''}${m.obj==='traffic'?'':o('aov','متوسط قيمة الطلب')}${fld('fc_margin','هامش الربح %',m.margin,{type:'number'})}</div>`;
 }
 function fcPill(cls,t){return `<span class="chip" style="background:var(--${cls}-soft);color:var(--${cls})">${t}</span>`}
 function viewFc(){
   const m=fcModel(),c=cur(),obj=m.obj,lab=obj==='leads'?'CPL':'CPA';
   const needFx=!m.sc.length&&!m.f.cpm[0];
-  let h=`<div class="card"><h2>توقع CPC و${lab} المتوقع</h2><p class="muted small">القيم بتتعبّى أوتوماتيك من آخر 3 فترات عندك فيها بيانات، وإلا من افتراضات عامة للصناعة والمنصة (مش بيانات حية، فعدّلها بأرقام حسابك). غيّر أي رقم واضغط احسب.</p>${fcInputs(m)}
+  let h=`<div class="card"><h2>توقع CPC و${lab} المتوقع</h2>${m.isNew?`<div class="callout info">أول كامبين: التوقع مبني على متوسطات مجال «${esc(m.ind)}» على ${esc((FCPL.find(x=>x[0]===m.plat)||FCPL[0])[1])}، مش على بيانات سابقة. اختار نوع المجال وحط سعر الدولار، وبعد أول حملة سجّل أرقامها وهيتحول التوقع لبياناتك.</div>`:''}<p class="muted small">القيم بتتعبّى أوتوماتيك من آخر 3 فترات عندك فيها بيانات، وإلا من افتراضات عامة للصناعة والمنصة (مش بيانات حية، فعدّلها بأرقام حسابك). غيّر أي رقم واضغط احسب.</p>${fcInputs(m)}
    <div class="row"><button class="btn primary" data-act="fccalc">احسب</button><button class="btn" data-act="fcreset">رجّع القيم الافتراضية</button></div></div>`;
   if(needFx)return h+`<div class="callout">دخّل سعر الدولار أو اكتب CPM بتاعك بالـ${esc(c)} عشان يبدأ الحساب.</div>`;
   if(!m.sc.length)return h;
