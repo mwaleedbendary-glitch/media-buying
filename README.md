@@ -22,5 +22,5 @@
 
 - `index.html` يشتغل لوحده في أي متصفح (بدون Claude): البيانات بتتخزن في متصفح الزائر، وفيه براند مثال جاهز وتبويب **شرح الأداة**.
 - التحليل بالذكاء الاصطناعي بيشتغل فقط لما تفتح الأداة داخل Claude.
-- البناء: `cat src/p1.html src/p2.js src/p3.js src/p4.js src/p5.js src/p5b.js src/p6.js src/p7.js > brand-desk.html`
+- البناء: `cat src/p1.html src/p2.js src/p3.js src/p4.js src/p5.js src/p5b.js src/p5c.js src/p6.js src/p7.js > brand-desk.html`
 - تفعيل الرابط: Settings → Pages → Deploy from branch → `main` / root، فيطلع `https://mwaleedbendary-glitch.github.io/media-buying/` (الريبو لازم يكون Public في الخطة المجانية).

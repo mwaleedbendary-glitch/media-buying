@@ -7,7 +7,7 @@ function viewTop(){
   <button class="btn primary" data-act="newbrand">+ براند جديد</button><button class="btn" data-act="import">استيراد</button>
   <input id="impFile" type="file" accept=".json,application/json">${curBrand()?`<button class="btn" data-act="exportjson">تصدير الملف</button>`:''}</div></div>`;
 }
-const TABS=[['guide','شرح الأداة'],['dash','لوحة القيادة'],['analysis','التحليل'],['comps','المنافسين'],['snaps','الفترات'],['camps','الحملات'],['plan','خطة العمل'],['tools','أدوات'],['strat','الاستراتيجية'],['compare','المقارنة'],['report','التقرير'],['profile','ملف البراند']];
+const TABS=[['guide','شرح الأداة'],['dash','لوحة القيادة'],['analysis','التحليل'],['comps','المنافسين'],['snaps','الفترات'],['camps','الحملات'],['plan','خطة العمل'],['tools','أدوات'],['fc','توقع CPC/CPA'],['test','توقع التيست'],['strat','الاستراتيجية'],['compare','المقارنة'],['report','التقرير'],['profile','ملف البراند']];
 function viewTabs(){return `<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${S.tab===k}" data-act="tab" data-id="${k}">${l}</button>`).join('')}</div>`}
 function banner(){
   let h='';

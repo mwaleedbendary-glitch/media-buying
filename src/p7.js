@@ -99,7 +99,7 @@ document.addEventListener('click',e=>{
    case'taskmove':db.doc('brands/'+S.brandId+'/tasks/'+id).update({status:k});break;
    case'addtask':{const im=ARR(A.improvements);addTasks(k==='all'?im:k==='high'?im.filter(i=>i.priority==='عالية').slice(0,3).filter((x,i)=>id==null||String(i)===id):[im[+id]].filter(Boolean),'analysis');break}
    case'gen_adcopy':genAdcopy();break;case'gen_calendar':genCalendar();break;case'gen_seasons':genSeasons();break;case'gen_keywords':genKeywords();break;
-   case'bpcalc':go();break;case'strategy':strategy();break;case'compare':compare();break;
+   case'bpcalc':case'fccalc':go();break;case'fcreset':clr('fc_');go();break;case'strategy':strategy();break;case'compare':compare();break;
    case'copyad':{const i=ARR((toolOut('adcopy')||{}).items)[+id];if(i)copyText([i.headline,i.primary_text,i.description,'CTA: '+i.cta].filter(Boolean).join('\n'));break}
    case'copyht':{const o=toolOut('keywords');if(o&&o.hashtags)copyText(ARR(o.hashtags[id]).join(' '));break}
    case'calcopy':copyText(calRows().map(r=>r.join('\t')).join('\n'));break;

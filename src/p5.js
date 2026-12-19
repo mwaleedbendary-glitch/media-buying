@@ -128,7 +128,7 @@ function render(){
   let h=viewTop()+banner();
   if(!S.brands.length&&S.mode!=='new'&&S.tab!=='guide')h+=`<div class="card empty"><h2>ابدأ بأول براند</h2><p class="muted">كل براند بيتسجل في ملف لوحده.</p><button class="btn primary" data-act="newbrand">+ إنشاء براند</button></div>`;
   else if(S.mode==='new')h+=viewProfile();
-  else{h+=viewTabs();const V={guide:viewGuide,dash:viewDash,analysis:viewAnalysis,comps:viewComps,snaps:viewSnaps,camps:viewCamps,plan:viewPlan,tools:viewTools,strat:viewStrat,compare:viewCompare,report:viewReport,profile:viewProfile};h+=(V[S.tab]||viewDash)()}
+  else{h+=viewTabs();const V={guide:viewGuide,dash:viewDash,analysis:viewAnalysis,comps:viewComps,snaps:viewSnaps,camps:viewCamps,plan:viewPlan,tools:viewTools,fc:viewFc,test:viewTest,strat:viewStrat,compare:viewCompare,report:viewReport,profile:viewProfile};h+=(V[S.tab]||viewDash)()}
   h+=`<footer>الأرقام والتحليلات محفوظة في الأداة نفسها. لاستخدامها من حساب Claude تاني: "تصدير" ثم "استيراد".</footer>`;
   app.innerHTML=h;window.scrollTo(0,y);
 }
