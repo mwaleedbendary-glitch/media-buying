@@ -7,7 +7,7 @@ const pvs=(k,d)=>{const t=S.inp['p_'+k];if(t!==undefined&&t!=='')return t;const 
 function model(){
   const b=curBrand()||{};
   const ind=pvs('ind',INDUSTRIES.includes(b.industry)?b.industry:'عام'),plat=pvs('plat','meta'),obj=pvs('obj','sales'),src=pvs('src','plan');
-  const fx=pvn('fx')??(/دولار|usd/i.test(cur())?1:null);
+  const fxd=FXDEF[cur()],fx=pvn('fx')??(/دولار|usd/i.test(cur())?1:(fxd?fxd[0]:null));
   const A=agg(S.entries),cv=convOf(A,obj);
   const H=(src==='hist'&&A.spend>0&&A.imp>0&&A.clk>0)?{cpm:A.spend/A.imp*1000,ctr:A.clk/A.imp*100,cvr:cv?cv/A.clk*100:null,aov:A.sales&&A.rev?A.rev/A.sales:null,close:A.leads&&A.sales?A.sales/A.leads*100:null}:{};
   const P=FCP[ind]||FCP_DEF,pm=FCPL.find(x=>x[0]===plat)||FCPL[0];
@@ -32,9 +32,9 @@ function curSel(id){const c=cur(),o=CURRENCIES.slice();if(!o.some(x=>x[0]===c))o
 function modelInputs(m){
   const F=m.f,o=(k,l,h)=>fld('p_'+k,l,F[k][0],{type:'number',hint:F[k][1]||h});
   const d=budgetDaily(),per=pvs('bper','month'),sales=m.obj==='sales',cn=OBJ[m.obj].cn;
-  return `<div class="grid kp">${sel('p_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('p_obj','هدف الحملة',Object.entries(OBJ).map(([k,v])=>[k,v.lab]),m.obj)}${curSel('b_cur')}${sales?o('aov','سعر البيع / متوسط قيمة الطلب (اختياري)',m.prods.length?'':'لو لسه معرفتش سيبه فاضي'):o('lv',`قيمة الـ${cn} عندك (اختياري)`,'لو عارف الليد بيجيب كام')}${fld('p_margin',sales?'هامش الربح % (كام % من الإيراد ربح قبل الإعلان)':'هامش ربح الخدمة / المنتج %',m.margin,{type:'number',hint:sales?'':'بيتستخدم بس لو كتبت قيمة الـ'+cn+'. لو مش عارفه سيبه.'})}</div>
-  <div class="grid kp">${fld('p_budget',`الميزانية (${cur()})`,d!=null?Math.round(per==='month'?d*30:d):null,{type:'number',hint:'اكتب اللي ناوي تصرفه'})}${sel('p_bper','الميزانية دي',[['month','شهرية'],['day','يومية']],per)}${isUsd()?'':fld('p_fx',`سعر الدولار النهاردة بالـ${cur()}`,m.fx,{type:'number',hint:`مثال: لو الدولار بـ 50 ${cur()} اكتب 50. بنستخدمه بس عشان نحوّل متوسطات المجال من دولار لـ${cur()}.`})}</div>
-  <details><summary>إعدادات متقدمة (المنصة وأرقام الإعلان) — اختياري</summary><div class="grid kp">${sel('p_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('p_src','مصدر التوقع',[['plan','متوسطات المجال'],['hist','من نتايجي الفعلية']],m.src)}${o('cpm','تكلفة 1000 ظهور (CPM)')}${o('ctr','نسبة النقر (CTR) %')}${o('cvr',`من كل 100 نقرة كام ${cn} %`)}${sales?'':o('aov','متوسط قيمة الطلب لو الليد بيشتري')}${sales?'':o('close','من كل 100 '+cn+' كام بيشتري %')}</div></details>`;
+  return `<div class="grid kp">${sel('p_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('p_obj','هدف الحملة',Object.entries(OBJ).map(([k,v])=>[k,v.lab]),m.obj)}${curSel('b_cur')}${sales?o('aov','سعر البيع / متوسط قيمة الطلب (اختياري)',m.prods.length?'':'لو لسه معرفتش سيبه فاضي'):o('lv',`قيمة الـ${cn} عندك (اختياري)`,'لو عارف الليد بيجيب كام')}</div>
+  <div class="grid kp">${fld('p_budget',`الميزانية (${cur()})`,d!=null?Math.round(per==='month'?d*30:d):null,{type:'number',hint:'اكتب اللي ناوي تصرفه'})}${sel('p_bper','الميزانية دي',[['month','شهرية'],['day','يومية']],per)}</div>
+  <details><summary>إعدادات متقدمة (المنصة وأرقام الإعلان) — اختياري</summary><div class="grid kp">${fld('p_margin','هامش الربح % (اختياري)',pvn('margin'),{type:'number',hint:'كام % من الإيراد ربح قبل الإعلان. لو سبته فاضي بنفترض 40% في حسابات نقطة التعادل والربح.'})}${sel('p_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('p_src','مصدر التوقع',[['plan','متوسطات المجال'],['hist','من نتايجي الفعلية']],m.src)}${o('cpm','تكلفة 1000 ظهور (CPM)')}${o('ctr','نسبة النقر (CTR) %')}${o('cvr',`من كل 100 نقرة كام ${cn} %`)}${isUsd()?'':fld('p_fx',`سعر الدولار بالـ${cur()}`,m.fx,{type:'number',hint:(FXDEF[cur()]?`مكتوب تلقائيًا (${FXDEF[cur()][1]}) وده مش سعر حي، فعدّله لو اتغير. `:'اكتبه بنفسك. ')+'بنستخدمه بس عشان نحوّل متوسطات المجال (بالدولار) لعملتك.'})}${sales?'':o('aov','متوسط قيمة الطلب لو الليد بيشتري')}${sales?'':o('close','من كل 100 '+cn+' كام بيشتري %')}</div></details>`;
 }
 function productsCard(m){
   const b=curBrand(),P=ARR(b.products);

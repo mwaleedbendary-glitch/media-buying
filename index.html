@@ -157,6 +157,8 @@ const FCP_DEF=[3.5,1.2,2,10];
 const FCP={'مطاعم وكافيهات':[2.5,1.6,3,12],'موضة وملابس':[4,1.3,1.8,8],'تجميل وعناية':[4,1.2,1.8,9],'عقارات':[5,.9,.3,4],'تعليم وكورسات':[3.5,1.1,1,8],'صحة وعيادات':[4,1,1,10],'تجارة إلكترونية':[4,1.1,1.5,8],'خدمات B2B':[8,.6,.5,5],'سياحة وسفر':[4.5,1,.8,6],'تكنولوجيا وSaaS':[7,.7,.8,6],'سيارات':[5,.8,.2,3],'أغذية ومشروبات':[3,1.3,2.2,10],'لياقة وجيم':[3.5,1.2,1.5,9]};
 const FCPL=[['meta','ميتا (فيسبوك / إنستجرام)',1,1,1],['tiktok','تيك توك',.6,.8,.6],['youtube','يوتيوب',.8,.5,.7],['linkedin','لينكدإن',6,.5,.8]];
 const PLNAME={meta:'ميتا',tiktok:'تيك توك',youtube:'يوتيوب',linkedin:'لينكدإن',google:'جوجل',snapchat:'سناب',other:'تانية'};
+/* آخر سعر دولار معروف (تقريبي) — الصفحة مش بتقدر تسحب سعر حي */
+const FXDEF={'جنيه':[55.9,'البنك الأهلي، 26 أكتوبر 2026'],'ريال':[3.75,'سعر ثابت'],'درهم':[3.67,'سعر ثابت'],'دينار':[0.31,'تقريبي'],'يورو':[0.95,'تقريبي']};
 const CURRENCIES=[['جنيه','جنيه مصري (EGP)'],['دولار','دولار أمريكي (USD)'],['ريال','ريال سعودي (SAR)'],['درهم','درهم إماراتي (AED)'],['دينار','دينار كويتي / أردني'],['يورو','يورو (EUR)']];
 const OBJ={sales:{cn:'طلب',cnp:'طلبات',cost:'تكلفة الطلب',lab:'مبيعات / طلبات'},leads:{cn:'ليد',cnp:'ليدز',cost:'تكلفة الليد',lab:'ليدز (عملاء محتملين)'},messages:{cn:'رسالة',cnp:'رسائل',cost:'تكلفة الرسالة',lab:'رسائل / محادثات'}};
 const convOf=(a,obj)=>obj==='leads'?a.leads:obj==='messages'?a.msgs:a.sales;
@@ -239,7 +241,7 @@ const pvs=(k,d)=>{const t=S.inp['p_'+k];if(t!==undefined&&t!=='')return t;const 
 function model(){
   const b=curBrand()||{};
   const ind=pvs('ind',INDUSTRIES.includes(b.industry)?b.industry:'عام'),plat=pvs('plat','meta'),obj=pvs('obj','sales'),src=pvs('src','plan');
-  const fx=pvn('fx')??(/دولار|usd/i.test(cur())?1:null);
+  const fxd=FXDEF[cur()],fx=pvn('fx')??(/دولار|usd/i.test(cur())?1:(fxd?fxd[0]:null));
   const A=agg(S.entries),cv=convOf(A,obj);
   const H=(src==='hist'&&A.spend>0&&A.imp>0&&A.clk>0)?{cpm:A.spend/A.imp*1000,ctr:A.clk/A.imp*100,cvr:cv?cv/A.clk*100:null,aov:A.sales&&A.rev?A.rev/A.sales:null,close:A.leads&&A.sales?A.sales/A.leads*100:null}:{};
   const P=FCP[ind]||FCP_DEF,pm=FCPL.find(x=>x[0]===plat)||FCPL[0];
@@ -264,9 +266,9 @@ function curSel(id){const c=cur(),o=CURRENCIES.slice();if(!o.some(x=>x[0]===c))o
 function modelInputs(m){
   const F=m.f,o=(k,l,h)=>fld('p_'+k,l,F[k][0],{type:'number',hint:F[k][1]||h});
   const d=budgetDaily(),per=pvs('bper','month'),sales=m.obj==='sales',cn=OBJ[m.obj].cn;
-  return `<div class="grid kp">${sel('p_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('p_obj','هدف الحملة',Object.entries(OBJ).map(([k,v])=>[k,v.lab]),m.obj)}${curSel('b_cur')}${sales?o('aov','سعر البيع / متوسط قيمة الطلب (اختياري)',m.prods.length?'':'لو لسه معرفتش سيبه فاضي'):o('lv',`قيمة الـ${cn} عندك (اختياري)`,'لو عارف الليد بيجيب كام')}${fld('p_margin',sales?'هامش الربح % (كام % من الإيراد ربح قبل الإعلان)':'هامش ربح الخدمة / المنتج %',m.margin,{type:'number',hint:sales?'':'بيتستخدم بس لو كتبت قيمة الـ'+cn+'. لو مش عارفه سيبه.'})}</div>
-  <div class="grid kp">${fld('p_budget',`الميزانية (${cur()})`,d!=null?Math.round(per==='month'?d*30:d):null,{type:'number',hint:'اكتب اللي ناوي تصرفه'})}${sel('p_bper','الميزانية دي',[['month','شهرية'],['day','يومية']],per)}${isUsd()?'':fld('p_fx',`سعر الدولار النهاردة بالـ${cur()}`,m.fx,{type:'number',hint:`مثال: لو الدولار بـ 50 ${cur()} اكتب 50. بنستخدمه بس عشان نحوّل متوسطات المجال من دولار لـ${cur()}.`})}</div>
-  <details><summary>إعدادات متقدمة (المنصة وأرقام الإعلان) — اختياري</summary><div class="grid kp">${sel('p_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('p_src','مصدر التوقع',[['plan','متوسطات المجال'],['hist','من نتايجي الفعلية']],m.src)}${o('cpm','تكلفة 1000 ظهور (CPM)')}${o('ctr','نسبة النقر (CTR) %')}${o('cvr',`من كل 100 نقرة كام ${cn} %`)}${sales?'':o('aov','متوسط قيمة الطلب لو الليد بيشتري')}${sales?'':o('close','من كل 100 '+cn+' كام بيشتري %')}</div></details>`;
+  return `<div class="grid kp">${sel('p_ind','نوع المجال',[...INDUSTRIES,['عام','مجال تاني (متوسط عام)']],m.ind)}${sel('p_obj','هدف الحملة',Object.entries(OBJ).map(([k,v])=>[k,v.lab]),m.obj)}${curSel('b_cur')}${sales?o('aov','سعر البيع / متوسط قيمة الطلب (اختياري)',m.prods.length?'':'لو لسه معرفتش سيبه فاضي'):o('lv',`قيمة الـ${cn} عندك (اختياري)`,'لو عارف الليد بيجيب كام')}</div>
+  <div class="grid kp">${fld('p_budget',`الميزانية (${cur()})`,d!=null?Math.round(per==='month'?d*30:d):null,{type:'number',hint:'اكتب اللي ناوي تصرفه'})}${sel('p_bper','الميزانية دي',[['month','شهرية'],['day','يومية']],per)}</div>
+  <details><summary>إعدادات متقدمة (المنصة وأرقام الإعلان) — اختياري</summary><div class="grid kp">${fld('p_margin','هامش الربح % (اختياري)',pvn('margin'),{type:'number',hint:'كام % من الإيراد ربح قبل الإعلان. لو سبته فاضي بنفترض 40% في حسابات نقطة التعادل والربح.'})}${sel('p_plat','المنصة',FCPL.map(x=>[x[0],x[1]]),m.plat)}${sel('p_src','مصدر التوقع',[['plan','متوسطات المجال'],['hist','من نتايجي الفعلية']],m.src)}${o('cpm','تكلفة 1000 ظهور (CPM)')}${o('ctr','نسبة النقر (CTR) %')}${o('cvr',`من كل 100 نقرة كام ${cn} %`)}${isUsd()?'':fld('p_fx',`سعر الدولار بالـ${cur()}`,m.fx,{type:'number',hint:(FXDEF[cur()]?`مكتوب تلقائيًا (${FXDEF[cur()][1]}) وده مش سعر حي، فعدّله لو اتغير. `:'اكتبه بنفسك. ')+'بنستخدمه بس عشان نحوّل متوسطات المجال (بالدولار) لعملتك.'})}${sales?'':o('aov','متوسط قيمة الطلب لو الليد بيشتري')}${sales?'':o('close','من كل 100 '+cn+' كام بيشتري %')}</div></details>`;
 }
 function productsCard(m){
   const b=curBrand(),P=ARR(b.products);
