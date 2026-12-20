@@ -7,7 +7,7 @@
 - متوسطات المجال افتراضات عامة مش بيانات حية، وأرقام حسابك دايمًا تتفوق عليها.
 
 ## البناء
-`cat src/n1.html src/n2a.js src/n2b.js src/n3.js src/n4.js src/n4b.js src/n4c.js src/n5a.js src/n5b.js > brand-desk.html`
+`cat src/n1.html src/n2a.js src/n2b.js src/n3.js src/n4.js src/n4b.js src/n4c.js src/n4d.js src/n5a.js src/n5b.js > brand-desk.html`
 
 ## تفعيل الرابط
 Settings → Pages → Deploy from branch → `main` / root. الريبو لازم يكون Public في الخطة المجانية.

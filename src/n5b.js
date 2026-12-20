@@ -179,7 +179,7 @@ document.addEventListener('change',e=>{
   const k=t.dataset&&t.dataset.sel;
   if(k==='brand'){S.mode='';selectBrand(t.value);S.tab='dash';go()}
   else if(k==='range'){S.range=t.value;go()}else if(k==='cmp'){S.cmp=t.value==='1';go()}else if(k==='msel'){S.msel=t.value;go()}else if(k==='grp'){S.grp=t.value;go()}
-  else if(t.id==='mt_type')go();
+  else if(t.id==='mt_type'||t.id==='pb_ind')go();
 });
 
 /* ---------- init ---------- */
